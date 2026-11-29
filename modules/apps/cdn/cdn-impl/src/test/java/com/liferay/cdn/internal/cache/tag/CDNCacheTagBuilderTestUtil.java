@@ -6,9 +6,12 @@
 package com.liferay.cdn.internal.cache.tag;
 
 import com.liferay.cdn.info.item.provider.InfoItemCDNCacheTagProvider;
+import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.info.item.InfoItemServiceRegistry;
 import com.liferay.info.search.InfoSearchClassMapperRegistry;
+import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 
 import java.util.Map;
@@ -36,7 +39,7 @@ public class CDNCacheTagBuilderTestUtil {
 				Mockito.anyString())
 		).thenAnswer(
 			invocation -> {
-				String cacheTagPrefix = _cacheTagPrefixes.get(
+				String cacheTagPrefix = _getCacheTagPrefix(
 					invocation.getArgument(1));
 
 				if (cacheTagPrefix == null) {
@@ -59,14 +62,35 @@ public class CDNCacheTagBuilderTestUtil {
 		Mockito.when(
 			infoSearchClassMapperRegistry.getClassName(Mockito.anyString())
 		).thenAnswer(
-			invocation -> invocation.getArgument(0)
+			invocation -> {
+				String className = invocation.getArgument(0);
+
+				if (className.equals(DLFileEntry.class.getName())) {
+					return FileEntry.class.getName();
+				}
+
+				return className;
+			}
 		);
 
 		return infoSearchClassMapperRegistry;
 	}
 
+	private static String _getCacheTagPrefix(String className) {
+		if (className.startsWith(
+				ObjectDefinitionConstants.
+					CLASS_NAME_PREFIX_CUSTOM_OBJECT_DEFINITION)) {
+
+			return "object-entry";
+		}
+
+		return _cacheTagPrefixes.get(className);
+	}
+
 	private static final Map<String, String> _cacheTagPrefixes =
 		HashMapBuilder.put(
+			FileEntry.class.getName(), "file-entry"
+		).put(
 			Layout.class.getName(), "layout"
 		).build();
 
