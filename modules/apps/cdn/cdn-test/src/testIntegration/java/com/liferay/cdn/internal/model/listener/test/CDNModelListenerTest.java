@@ -15,6 +15,13 @@ import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
 import com.liferay.counter.kernel.service.CounterLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
+import com.liferay.dynamic.data.mapping.model.DDMFormInstance;
+import com.liferay.dynamic.data.mapping.model.DDMStructure;
+import com.liferay.dynamic.data.mapping.model.DDMTemplate;
+import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
+import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
+import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
+import com.liferay.dynamic.data.mapping.test.util.DDMTemplateTestUtil;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationSettingsMapFactoryUtil;
 import com.liferay.exportimport.kernel.configuration.constants.ExportImportConfigurationConstants;
@@ -91,6 +98,7 @@ import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
+import com.liferay.portlet.display.template.PortletDisplayTemplate;
 import com.liferay.segments.constants.SegmentsEntryConstants;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
 import com.liferay.site.navigation.constants.SiteNavigationConstants;
@@ -271,6 +279,112 @@ public class CDNModelListenerTest {
 				assetListEntry.getAssetListEntryId());
 
 			_assertPurge(assetEntryCollectionCacheTag, overflowCacheTag);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118073")
+	public void testDDMStructureModelListener() throws Exception {
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), JournalArticle.class.getName());
+
+		JournalTestUtil.addArticleWithXMLContent(
+			_group.getGroupId(),
+			DDMStructureTestUtil.getSampleStructuredContent(),
+			ddmStructure.getStructureKey(), null);
+
+		DDMStructure formDDMStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), DDMFormInstance.class.getName());
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			formDDMStructure.setDescription(RandomTestUtil.randomString());
+
+			_ddmStructureLocalService.updateDDMStructure(formDDMStructure);
+
+			_assertNoPurge();
+
+			ddmStructure.setDescription(RandomTestUtil.randomString());
+
+			_ddmStructureLocalService.updateDDMStructure(ddmStructure);
+
+			_assertPurge("lfr-s" + _group.getGroupId());
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118073")
+	public void testDDMTemplateModelListener() throws Exception {
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		DDMTemplate widgetDDMTemplate = DDMTemplateTestUtil.addTemplate(
+			_group.getGroupId(), 0,
+			_portal.getClassNameId(PortletDisplayTemplate.class));
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			DDMTemplate ddmTemplate = journalArticle.getDDMTemplate();
+
+			ddmTemplate.setScript(RandomTestUtil.randomString());
+
+			_ddmTemplateLocalService.updateDDMTemplate(ddmTemplate);
+
+			_assertPurge("lfr-s" + _group.getGroupId());
+
+			widgetDDMTemplate.setScript(RandomTestUtil.randomString());
+
+			_ddmTemplateLocalService.updateDDMTemplate(widgetDDMTemplate);
+
+			_assertNoPurge();
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118073")
+	public void testDDMTemplateModelListenerWithGlobalTemplate()
+		throws Exception {
+
+		ServiceContext serviceContext = (ServiceContext)_serviceContext.clone();
+
+		Group companyGroup = _groupLocalService.getCompanyGroup(
+			TestPropsValues.getCompanyId());
+
+		serviceContext.setAttribute("ddmGroupId", companyGroup.getGroupId());
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID, serviceContext);
+
+		DDMStructure ddmStructure = journalArticle.getDDMStructure();
+
+		DDMTemplate ddmTemplate = journalArticle.getDDMTemplate();
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			ddmTemplate.setScript(RandomTestUtil.randomString());
+
+			ddmTemplate = _ddmTemplateLocalService.updateDDMTemplate(
+				ddmTemplate);
+
+			_assertPurge("lfr-s" + _group.getGroupId());
+		}
+		finally {
+			_journalArticleLocalService.deleteArticle(journalArticle);
+
+			_ddmTemplateLocalService.deleteTemplate(ddmTemplate);
+
+			_ddmStructureLocalService.deleteStructure(ddmStructure);
 		}
 	}
 
@@ -1279,6 +1393,12 @@ public class CDNModelListenerTest {
 
 	@Inject
 	private CounterLocalService _counterLocalService;
+
+	@Inject
+	private DDMStructureLocalService _ddmStructureLocalService;
+
+	@Inject
+	private DDMTemplateLocalService _ddmTemplateLocalService;
 
 	@Inject
 	private ExportImportConfigurationLocalService
