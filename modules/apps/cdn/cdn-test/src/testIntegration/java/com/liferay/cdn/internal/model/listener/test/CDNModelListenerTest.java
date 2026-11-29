@@ -9,6 +9,7 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.asset.display.page.constants.AssetDisplayPageConstants;
 import com.liferay.asset.display.page.model.AssetDisplayPageEntry;
 import com.liferay.asset.display.page.service.AssetDisplayPageEntryLocalService;
+import com.liferay.asset.kernel.model.AssetCategory;
 import com.liferay.asset.kernel.model.AssetEntry;
 import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
 import com.liferay.asset.list.model.AssetListEntry;
@@ -55,10 +56,16 @@ import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.ModelListener;
 import com.liferay.portal.kernel.model.PortletPreferences;
+import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.VirtualHost;
+import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.LayoutLocalService;
 import com.liferay.portal.kernel.service.LayoutSetLocalService;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
+import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.service.VirtualHostLocalService;
@@ -740,6 +747,125 @@ public class CDNModelListenerTest {
 
 	@FeatureFlag("LPD-107638")
 	@Test
+	@TestInfo("LPD-118075")
+	public void testResourcePermissionModelListener() throws Exception {
+		Layout layout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		String plid = String.valueOf(layout.getPlid());
+
+		_setResourcePermissions(
+			Layout.class.getName(), plid, RoleConstants.GUEST,
+			ResourceConstants.SCOPE_INDIVIDUAL, ActionKeys.VIEW);
+
+		Layout hiddenLayout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		hiddenLayout.setHidden(true);
+
+		hiddenLayout = _layoutLocalService.updateLayout(hiddenLayout);
+
+		String hiddenPlid = String.valueOf(hiddenLayout.getPlid());
+
+		_setResourcePermissions(
+			Layout.class.getName(), hiddenPlid, RoleConstants.GUEST,
+			ResourceConstants.SCOPE_INDIVIDUAL, ActionKeys.VIEW);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			_setResourcePermissions(
+				Layout.class.getName(), plid, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_INDIVIDUAL, ActionKeys.PREVIEW_DRAFT,
+				ActionKeys.VIEW);
+
+			_assertNoPurge();
+
+			_setResourcePermissions(
+				Layout.class.getName(), plid, RoleConstants.USER,
+				ResourceConstants.SCOPE_INDIVIDUAL);
+
+			_assertNoPurge();
+
+			_setResourcePermissions(
+				Layout.class.getName(), plid, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_INDIVIDUAL);
+
+			String siteCacheTag = "lfr-s" + _group.getGroupId();
+
+			_assertPurge("lfr-p" + plid, siteCacheTag);
+
+			_setResourcePermissions(
+				Layout.class.getName(), plid, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_INDIVIDUAL, ActionKeys.VIEW);
+
+			_assertPurge("lfr-p" + plid, siteCacheTag);
+
+			_setResourcePermissions(
+				Layout.class.getName(), hiddenPlid, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_INDIVIDUAL);
+
+			_assertPurge("lfr-p" + hiddenPlid);
+
+			String companyId = String.valueOf(TestPropsValues.getCompanyId());
+
+			_setResourcePermissions(
+				AssetCategory.class.getName(), companyId, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_COMPANY, ActionKeys.VIEW);
+
+			_assertNoPurge();
+
+			_setResourcePermissions(
+				Layout.class.getName(), companyId, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_COMPANY, ActionKeys.VIEW);
+
+			_assertPurge("lfr-c" + companyId);
+
+			_setResourcePermissions(
+				Layout.class.getName(), companyId, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_COMPANY);
+
+			_assertPurge("lfr-c" + companyId);
+
+			Group companyGroup = _groupLocalService.getCompanyGroup(
+				TestPropsValues.getCompanyId());
+
+			_setResourcePermissions(
+				Layout.class.getName(),
+				String.valueOf(companyGroup.getGroupId()), RoleConstants.GUEST,
+				ResourceConstants.SCOPE_GROUP, ActionKeys.VIEW);
+
+			_assertPurge("lfr-c" + companyId);
+
+			_setResourcePermissions(
+				Layout.class.getName(),
+				String.valueOf(companyGroup.getGroupId()), RoleConstants.GUEST,
+				ResourceConstants.SCOPE_GROUP);
+
+			_assertPurge("lfr-c" + companyId);
+
+			_setResourcePermissions(
+				Layout.class.getName(), String.valueOf(_group.getGroupId()),
+				RoleConstants.GUEST, ResourceConstants.SCOPE_GROUP,
+				ActionKeys.VIEW);
+
+			_assertPurge(siteCacheTag);
+
+			_setResourcePermissions(
+				Layout.class.getName(), String.valueOf(_group.getGroupId()),
+				RoleConstants.GUEST, ResourceConstants.SCOPE_GROUP);
+
+			_assertPurge(siteCacheTag);
+
+			_setResourcePermissions(
+				AssetCategory.class.getName(), companyId, RoleConstants.GUEST,
+				ResourceConstants.SCOPE_COMPANY);
+
+			_assertNoPurge();
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
 	@TestInfo("LPD-115753")
 	public void testSiteNavigationMenuItemModelListener() throws Exception {
 		SiteNavigationMenu siteNavigationMenu =
@@ -1003,6 +1129,19 @@ public class CDNModelListenerTest {
 			null);
 	}
 
+	private void _setResourcePermissions(
+			String name, String primKey, String roleName, int scope,
+			String... actionIds)
+		throws Exception {
+
+		Role role = _roleLocalService.getRole(
+			TestPropsValues.getCompanyId(), roleName);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), name, scope, primKey,
+			role.getRoleId(), actionIds);
+	}
+
 	private void _updateVirtualHosts(
 			Group group, String hostname, String languageId,
 			boolean privateLayout)
@@ -1080,6 +1219,12 @@ public class CDNModelListenerTest {
 
 	@Inject
 	private Portal _portal;
+
+	@Inject
+	private ResourcePermissionLocalService _resourcePermissionLocalService;
+
+	@Inject
+	private RoleLocalService _roleLocalService;
 
 	@Inject
 	private SegmentsExperienceLocalService _segmentsExperienceLocalService;
