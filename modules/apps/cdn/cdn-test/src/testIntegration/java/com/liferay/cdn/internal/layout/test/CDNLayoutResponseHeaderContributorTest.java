@@ -16,7 +16,10 @@ import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.dynamic.data.mapping.constants.DDMPortletKeys;
 import com.liferay.fragment.model.FragmentEntryLink;
 import com.liferay.item.selector.criteria.InfoListItemSelectorReturnType;
+import com.liferay.journal.constants.JournalContentPortletKeys;
+import com.liferay.journal.constants.JournalFolderConstants;
 import com.liferay.journal.model.JournalArticle;
+import com.liferay.journal.test.util.JournalTestUtil;
 import com.liferay.layout.provider.LayoutStructureProvider;
 import com.liferay.layout.service.LayoutClassedModelUsageLocalService;
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
@@ -298,6 +301,71 @@ public class CDNLayoutResponseHeaderContributorTest {
 			cacheTags.add("lfr-wc" + classPK);
 
 			Assert.assertEquals(cacheTags, _getCacheTags(layout, false));
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testContributeJournalArticleCacheTags() throws Exception {
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		Layout portletLayout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		LayoutTestUtil.addPortletToLayout(
+			portletLayout, JournalContentPortletKeys.JOURNAL_CONTENT,
+			HashMapBuilder.put(
+				"articleId", new String[] {journalArticle.getArticleId()}
+			).put(
+				"groupId",
+				new String[] {String.valueOf(journalArticle.getGroupId())}
+			).build());
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		Layout draftLayout = layout.fetchDraftLayout();
+
+		ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+			JSONUtil.put(
+				RandomTestUtil.randomString(),
+				JSONUtil.put(
+					RandomTestUtil.randomString(),
+					JSONUtil.put(
+						"classNameId",
+						PortalUtil.getClassNameId(JournalArticle.class)
+					).put(
+						"classPK", journalArticle.getResourcePrimKey()
+					).put(
+						"fieldId", "JournalArticle_title"
+					))
+			).toString(),
+			draftLayout,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				draftLayout.getPlid()));
+
+		ContentLayoutTestUtil.publishLayout(draftLayout, layout);
+
+		long companyId = TestPropsValues.getCompanyId();
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					_getCompanyConfigurationTemporarySwapper(companyId)) {
+
+			String journalArticleCacheTag =
+				"lfr-wc" + journalArticle.getResourcePrimKey();
+
+			Assert.assertEquals(
+				SetUtil.fromArray(
+					"lfr-c" + companyId, "lfr-p" + layout.getPlid(),
+					"lfr-s" + _group.getGroupId(), journalArticleCacheTag),
+				_getCacheTags(layout, false));
+			Assert.assertEquals(
+				SetUtil.fromArray(
+					"lfr-c" + companyId, "lfr-p" + portletLayout.getPlid(),
+					"lfr-s" + _group.getGroupId(), journalArticleCacheTag),
+				_getCacheTags(portletLayout, false));
 		}
 	}
 

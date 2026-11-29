@@ -10,6 +10,9 @@ import com.liferay.change.tracking.model.CTCollection;
 import com.liferay.change.tracking.service.CTCollectionLocalService;
 import com.liferay.change.tracking.service.CTCollectionService;
 import com.liferay.change.tracking.spi.listener.CTEventListener;
+import com.liferay.journal.constants.JournalFolderConstants;
+import com.liferay.journal.model.JournalArticle;
+import com.liferay.journal.test.util.JournalTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.lang.SafeCloseable;
@@ -33,6 +36,7 @@ import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
@@ -249,6 +253,41 @@ public class CDNCTEventListenerTest {
 	@FeatureFlag("LPD-107638")
 	@Test
 	@TestInfo("LPD-115753")
+	public void testOnBeforePublishWithJournalArticle() throws Exception {
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			CTCollection ctCollection = _addCTCollection();
+
+			JournalArticle journalArticle = null;
+
+			try (SafeCloseable safeCloseable =
+					CTCollectionThreadLocal.setCTCollectionIdWithSafeCloseable(
+						ctCollection.getCtCollectionId())) {
+
+				journalArticle = JournalTestUtil.addArticle(
+					_group.getGroupId(),
+					JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+			}
+
+			_assertNoPurge();
+
+			_ctCollectionService.publishCTCollection(
+				TestPropsValues.getUserId(), ctCollection.getCtCollectionId());
+
+			_assertPurge(
+				"lfr-wc" + journalArticle.getResourcePrimKey(),
+				StringBundler.concat(
+					"lfr-l", _group.getGroupId(), "-",
+					_portal.getClassNameId(JournalArticle.class)),
+				"lfr-x" + _group.getGroupId());
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
 	public void testOnBeforePublishWithVirtualHost() throws Exception {
 		try (CompanyConfigurationTemporarySwapper
 				cdnCompanyConfigurationTemporarySwapper =
@@ -361,5 +400,8 @@ public class CDNCTEventListenerTest {
 
 	@Inject
 	private LayoutSetLocalService _layoutSetLocalService;
+
+	@Inject
+	private Portal _portal;
 
 }
