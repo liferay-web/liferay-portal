@@ -13,6 +13,10 @@ import com.liferay.asset.kernel.model.AssetEntry;
 import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
 import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
+import com.liferay.client.extension.constants.ClientExtensionEntryConstants;
+import com.liferay.client.extension.model.ClientExtensionEntry;
+import com.liferay.client.extension.service.ClientExtensionEntryLocalService;
+import com.liferay.client.extension.service.ClientExtensionEntryRelLocalService;
 import com.liferay.counter.kernel.service.CounterLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
@@ -53,6 +57,7 @@ import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.BaseModelListener;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.model.LayoutSet;
 import com.liferay.portal.kernel.model.ModelListener;
 import com.liferay.portal.kernel.model.PortletPreferences;
 import com.liferay.portal.kernel.model.VirtualHost;
@@ -80,6 +85,7 @@ import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.TimeZoneUtil;
+import com.liferay.portal.kernel.util.UnicodePropertiesBuilder;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
@@ -264,6 +270,83 @@ public class CDNModelListenerTest {
 				assetListEntry.getAssetListEntryId());
 
 			_assertPurge(assetEntryCollectionCacheTag, overflowCacheTag);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118076")
+	public void testClientExtensionEntryModelListener() throws Exception {
+		Layout layout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			ClientExtensionEntry clientExtensionEntry =
+				_clientExtensionEntryLocalService.addClientExtensionEntry(
+					RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+					StringPool.BLANK, RandomTestUtil.randomLocaleStringMap(),
+					StringPool.BLANK, StringPool.BLANK,
+					ClientExtensionEntryConstants.TYPE_GLOBAL_CSS,
+					_getTypeSettings());
+
+			_assertNoPurge();
+
+			clientExtensionEntry =
+				_clientExtensionEntryLocalService.updateClientExtensionEntry(
+					TestPropsValues.getUserId(),
+					clientExtensionEntry.getClientExtensionEntryId(),
+					clientExtensionEntry.getDescription(),
+					clientExtensionEntry.getNameMap(),
+					clientExtensionEntry.getProperties(),
+					clientExtensionEntry.getSourceCodeURL(),
+					_getTypeSettings());
+
+			_assertNoPurge();
+
+			LayoutSet layoutSet = _layoutSetLocalService.getLayoutSet(
+				_group.getGroupId(), false);
+
+			_clientExtensionEntryRelLocalService.addClientExtensionEntryRel(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				_portal.getClassNameId(LayoutSet.class),
+				layoutSet.getLayoutSetId(),
+				clientExtensionEntry.getExternalReferenceCode(),
+				ClientExtensionEntryConstants.TYPE_GLOBAL_CSS, StringPool.BLANK,
+				_serviceContext);
+
+			String siteCacheTag = "lfr-s" + _group.getGroupId();
+
+			_assertPurge(siteCacheTag);
+
+			_clientExtensionEntryRelLocalService.addClientExtensionEntryRel(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				_portal.getClassNameId(Layout.class), layout.getPlid(),
+				clientExtensionEntry.getExternalReferenceCode(),
+				ClientExtensionEntryConstants.TYPE_GLOBAL_CSS, StringPool.BLANK,
+				_serviceContext);
+
+			String pageCacheTag = "lfr-p" + layout.getPlid();
+
+			_assertPurge(pageCacheTag);
+
+			clientExtensionEntry =
+				_clientExtensionEntryLocalService.updateClientExtensionEntry(
+					TestPropsValues.getUserId(),
+					clientExtensionEntry.getClientExtensionEntryId(),
+					clientExtensionEntry.getDescription(),
+					clientExtensionEntry.getNameMap(),
+					clientExtensionEntry.getProperties(),
+					clientExtensionEntry.getSourceCodeURL(),
+					_getTypeSettings());
+
+			_assertPurge(siteCacheTag);
+
+			_clientExtensionEntryLocalService.deleteClientExtensionEntry(
+				clientExtensionEntry);
+
+			_assertPurge(pageCacheTag, siteCacheTag);
 		}
 	}
 
@@ -980,6 +1063,16 @@ public class CDNModelListenerTest {
 			RandomTestUtil.randomString());
 	}
 
+	private String _getTypeSettings() {
+		return UnicodePropertiesBuilder.create(
+			true
+		).put(
+			"url",
+			StringBundler.concat(
+				"https://", RandomTestUtil.randomString(), ".com/global.css")
+		).buildString();
+	}
+
 	private ServiceRegistration<?> _registerModelListener(long plid) {
 		Bundle bundle = FrameworkUtil.getBundle(CDNModelListenerTest.class);
 
@@ -1030,6 +1123,13 @@ public class CDNModelListenerTest {
 	private AssetListEntryLocalService _assetListEntryLocalService;
 
 	private final BlockingQueue<String> _bodies = new LinkedBlockingQueue<>();
+
+	@Inject
+	private ClientExtensionEntryLocalService _clientExtensionEntryLocalService;
+
+	@Inject
+	private ClientExtensionEntryRelLocalService
+		_clientExtensionEntryRelLocalService;
 
 	@Inject
 	private CounterLocalService _counterLocalService;
