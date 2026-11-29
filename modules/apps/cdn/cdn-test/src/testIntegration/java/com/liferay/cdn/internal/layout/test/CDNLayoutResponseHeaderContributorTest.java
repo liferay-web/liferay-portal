@@ -12,6 +12,8 @@ import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
 import com.liferay.asset.list.service.AssetListEntrySegmentsEntryRelLocalService;
 import com.liferay.asset.publisher.constants.AssetPublisherPortletKeys;
+import com.liferay.blogs.model.BlogsEntry;
+import com.liferay.blogs.service.BlogsEntryLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.dynamic.data.mapping.constants.DDMPortletKeys;
 import com.liferay.fragment.model.FragmentEntryLink;
@@ -137,6 +139,54 @@ public class CDNLayoutResponseHeaderContributorTest {
 			headerFields = _getHeaderFields(cookie, layout, true);
 
 			Assert.assertNull(headerFields.get("CDN-Cache-Control"));
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testContributeBlogsEntryCacheTags() throws Exception {
+		BlogsEntry blogsEntry = _blogsEntryLocalService.addEntry(
+			TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(),
+			ServiceContextTestUtil.getServiceContext(
+				_group, TestPropsValues.getUserId()));
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		Layout draftLayout = layout.fetchDraftLayout();
+
+		ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+			JSONUtil.put(
+				RandomTestUtil.randomString(),
+				JSONUtil.put(
+					RandomTestUtil.randomString(),
+					JSONUtil.put(
+						"classNameId",
+						PortalUtil.getClassNameId(BlogsEntry.class)
+					).put(
+						"classPK", blogsEntry.getEntryId()
+					).put(
+						"fieldId", "title"
+					))
+			).toString(),
+			draftLayout,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				draftLayout.getPlid()));
+
+		ContentLayoutTestUtil.publishLayout(draftLayout, layout);
+
+		long companyId = TestPropsValues.getCompanyId();
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					_getCompanyConfigurationTemporarySwapper(companyId)) {
+
+			Assert.assertEquals(
+				SetUtil.fromArray(
+					"lfr-b" + blogsEntry.getEntryId(), "lfr-c" + companyId,
+					"lfr-p" + layout.getPlid(), "lfr-s" + _group.getGroupId()),
+				_getCacheTags(layout, false));
 		}
 	}
 
@@ -589,6 +639,9 @@ public class CDNLayoutResponseHeaderContributorTest {
 	@Inject
 	private AssetListEntrySegmentsEntryRelLocalService
 		_assetListEntrySegmentsEntryRelLocalService;
+
+	@Inject
+	private BlogsEntryLocalService _blogsEntryLocalService;
 
 	@DeleteAfterTestRun
 	private Group _group;

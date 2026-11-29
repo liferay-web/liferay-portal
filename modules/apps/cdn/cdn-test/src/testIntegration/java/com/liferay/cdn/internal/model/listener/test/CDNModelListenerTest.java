@@ -13,6 +13,8 @@ import com.liferay.asset.kernel.model.AssetEntry;
 import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
 import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
+import com.liferay.blogs.model.BlogsEntry;
+import com.liferay.blogs.service.BlogsEntryLocalService;
 import com.liferay.counter.kernel.service.CounterLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
@@ -102,6 +104,7 @@ import java.io.Serializable;
 
 import java.net.InetSocketAddress;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
@@ -264,6 +267,60 @@ public class CDNModelListenerTest {
 				assetListEntry.getAssetListEntryId());
 
 			_assertPurge(assetEntryCollectionCacheTag, overflowCacheTag);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testBlogsEntryModelListener() throws Exception {
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			ServiceContext serviceContext =
+				(ServiceContext)_serviceContext.clone();
+
+			serviceContext.setWorkflowAction(
+				WorkflowConstants.ACTION_SAVE_DRAFT);
+
+			BlogsEntry blogsEntry = _blogsEntryLocalService.addEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), serviceContext);
+
+			_assertNoPurge();
+
+			String[] cacheTags = _getBlogsEntryCacheTags(blogsEntry);
+
+			_blogsEntryLocalService.updateStatus(
+				TestPropsValues.getUserId(), blogsEntry.getEntryId(),
+				WorkflowConstants.STATUS_APPROVED, _serviceContext,
+				new HashMap<>());
+
+			_assertPurge(cacheTags);
+
+			_blogsEntryLocalService.moveEntryToTrash(
+				TestPropsValues.getUserId(), blogsEntry.getEntryId());
+
+			_assertPurge(cacheTags);
+
+			_blogsEntryLocalService.deleteEntry(blogsEntry.getEntryId());
+
+			_assertPurge(
+				"lfr-b" + blogsEntry.getEntryId(),
+				"lfr-x" + blogsEntry.getGroupId());
+
+			blogsEntry = _blogsEntryLocalService.addEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), _serviceContext);
+
+			cacheTags = _getBlogsEntryCacheTags(blogsEntry);
+
+			_assertPurge(cacheTags);
+
+			_blogsEntryLocalService.deleteEntry(blogsEntry.getEntryId());
+
+			_assertPurge(cacheTags);
 		}
 	}
 
@@ -952,6 +1009,16 @@ public class CDNModelListenerTest {
 		_assertNoPurge();
 	}
 
+	private String[] _getBlogsEntryCacheTags(BlogsEntry blogsEntry) {
+		return new String[] {
+			"lfr-b" + blogsEntry.getEntryId(),
+			StringBundler.concat(
+				"lfr-l", _group.getGroupId(), "-",
+				_portal.getClassNameId(BlogsEntry.class)),
+			"lfr-x" + _group.getGroupId()
+		};
+	}
+
 	private CompanyConfigurationTemporarySwapper
 			_getCDNCompanyConfigurationTemporarySwapper()
 		throws Exception {
@@ -1028,6 +1095,9 @@ public class CDNModelListenerTest {
 
 	@Inject
 	private AssetListEntryLocalService _assetListEntryLocalService;
+
+	@Inject
+	private BlogsEntryLocalService _blogsEntryLocalService;
 
 	private final BlockingQueue<String> _bodies = new LinkedBlockingQueue<>();
 
