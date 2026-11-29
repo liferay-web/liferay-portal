@@ -11,8 +11,10 @@ import com.liferay.cdn.provider.CDNProvider;
 import com.liferay.cdn.provider.CDNProviderRegistry;
 import com.liferay.info.item.InfoItemServiceRegistry;
 import com.liferay.info.search.InfoSearchClassMapperRegistry;
+import com.liferay.petra.string.CharPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.change.tracking.CTCollectionThreadLocal;
+import com.liferay.portal.kernel.cookies.constants.CookiesConstants;
 import com.liferay.portal.kernel.layout.LayoutResponseHeaderContributor;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
@@ -21,6 +23,7 @@ import com.liferay.portal.kernel.servlet.HttpHeaders;
 import com.liferay.portal.kernel.servlet.HttpMethods;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
@@ -30,6 +33,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 
 import java.util.Objects;
+import java.util.Set;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -114,13 +118,25 @@ public class CDNLayoutResponseHeaderContributor
 				(HttpServletResponse)httpServletResponseWrapper.getResponse());
 		}
 
-		return httpServletResponse.containsHeader(HttpHeaders.SET_COOKIE);
+		for (String setCookieHeaderValue :
+				httpServletResponse.getHeaders(HttpHeaders.SET_COOKIE)) {
+
+			String cookieName = StringUtil.extractFirst(
+				setCookieHeaderValue, CharPool.EQUAL);
+
+			if (!_ignoredCookieNames.contains(StringUtil.trim(cookieName))) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private boolean _isShareable(
 		HttpServletResponse httpServletResponse, ThemeDisplay themeDisplay) {
 
 		if ((httpServletResponse.getStatus() != HttpServletResponse.SC_OK) ||
+			themeDisplay.isAddSessionIdToURL() ||
 			_hasCookies(httpServletResponse)) {
 
 			return false;
@@ -135,6 +151,11 @@ public class CDNLayoutResponseHeaderContributor
 
 		return Objects.equals(themeDisplay.getLanguageId(), languageId);
 	}
+
+	private static final Set<String> _ignoredCookieNames = SetUtil.fromArray(
+		CookiesConstants.NAME_COOKIE_SUPPORT,
+		CookiesConstants.NAME_GUEST_LANGUAGE_ID,
+		CookiesConstants.NAME_JSESSIONID);
 
 	@Reference
 	private CDNProviderRegistry _cdnProviderRegistry;

@@ -11,6 +11,7 @@ import com.liferay.cdn.provider.CDNProvider;
 import com.liferay.cdn.provider.CDNProviderRegistry;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
+import com.liferay.portal.kernel.cookies.constants.CookiesConstants;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.servlet.HttpMethods;
 import com.liferay.portal.kernel.servlet.MetaInfoCacheServletResponse;
@@ -241,6 +242,49 @@ public class CDNLayoutResponseHeaderContributorTest {
 			_getCDNCacheControlHeaderValue(
 				new MetaInfoCacheServletResponse(mockHttpServletResponse)));
 
+		mockHttpServletResponse = new MockHttpServletResponse();
+
+		mockHttpServletResponse.addCookie(
+			new Cookie(
+				CookiesConstants.NAME_JSESSIONID,
+				RandomTestUtil.randomString()));
+
+		MetaInfoCacheServletResponse metaInfoCacheServletResponse =
+			new MetaInfoCacheServletResponse(mockHttpServletResponse);
+
+		metaInfoCacheServletResponse.addCookie(
+			new Cookie(
+				CookiesConstants.NAME_COOKIE_SUPPORT,
+				RandomTestUtil.randomString()));
+		metaInfoCacheServletResponse.addCookie(
+			new Cookie(
+				CookiesConstants.NAME_GUEST_LANGUAGE_ID,
+				RandomTestUtil.randomString()));
+
+		Assert.assertEquals(
+			cdnCacheControlHeaderValue,
+			_getCDNCacheControlHeaderValue(metaInfoCacheServletResponse));
+
+		mockHttpServletResponse = new MockHttpServletResponse();
+
+		mockHttpServletResponse.addCookie(
+			new Cookie(
+				CookiesConstants.NAME_JSESSIONID,
+				RandomTestUtil.randomString()));
+		mockHttpServletResponse.addCookie(
+			new Cookie(
+				RandomTestUtil.randomString(), RandomTestUtil.randomString()));
+
+		Assert.assertNull(
+			_getCDNCacheControlHeaderValue(
+				new MetaInfoCacheServletResponse(mockHttpServletResponse)));
+
+		_themeDisplay.setAddSessionIdToURL(true);
+
+		Assert.assertNull(
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+
+		_themeDisplay.setAddSessionIdToURL(false);
 
 		Mockito.when(
 			_cdnConfiguration.emitCacheTags()
