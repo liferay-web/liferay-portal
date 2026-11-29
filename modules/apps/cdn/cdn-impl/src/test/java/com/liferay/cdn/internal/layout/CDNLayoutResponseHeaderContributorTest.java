@@ -1196,6 +1196,49 @@ public class CDNLayoutResponseHeaderContributorTest {
 	}
 
 	@Test
+	@TestInfo("LPD-115753")
+	public void testContributeObjectEntryCacheTags() throws Exception {
+		_mockCacheControlMaxAge();
+
+		String className =
+			ObjectDefinitionConstants.
+				CLASS_NAME_PREFIX_CUSTOM_OBJECT_DEFINITION +
+					RandomTestUtil.randomString();
+		long classNameId = RandomTestUtil.randomLong();
+
+		Mockito.when(
+			_portal.getClassNameId(className)
+		).thenReturn(
+			classNameId
+		);
+
+		long objectEntryId = RandomTestUtil.randomLong();
+
+		_mockHttpServletRequest.setAttribute(
+			WebKeys.LINKED_ASSET_ENTRY_IDS,
+			SetUtil.fromArray(_mockAssetEntry(className, objectEntryId)));
+
+		_mockLayoutStructure(
+			JSONUtil.put(
+				"items",
+				JSONUtil.put(
+					RandomTestUtil.randomString(),
+					_getCollectionJSONObject(
+						RandomTestUtil.randomLong(), className))),
+			_PLID);
+
+		Assert.assertEquals(
+			SetUtil.fromArray(
+				_getCacheTag("company", _COMPANY_ID),
+				_getCacheTag("collection", 0, classNameId),
+				_getCacheTag("collection", _GROUP_ID, classNameId),
+				_getCacheTag("object-entry", objectEntryId),
+				_getCacheTag("layout", _PLID),
+				_getCacheTag("group", _GROUP_ID)),
+			_getCacheTags());
+	}
+
+	@Test
 	@TestInfo("LPD-115489")
 	public void testContributeWithPrivateOrDraftLayout() throws Exception {
 		Mockito.when(
