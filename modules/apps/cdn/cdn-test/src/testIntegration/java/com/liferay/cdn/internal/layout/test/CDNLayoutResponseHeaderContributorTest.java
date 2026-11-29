@@ -6,18 +6,27 @@
 package com.liferay.cdn.internal.layout.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.asset.kernel.model.AssetEntry;
 import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
 import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
 import com.liferay.asset.list.service.AssetListEntrySegmentsEntryRelLocalService;
 import com.liferay.asset.publisher.constants.AssetPublisherPortletKeys;
+import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.dynamic.data.mapping.constants.DDMPortletKeys;
+import com.liferay.fragment.model.FragmentEntryLink;
+import com.liferay.item.selector.criteria.InfoListItemSelectorReturnType;
+import com.liferay.journal.model.JournalArticle;
+import com.liferay.layout.provider.LayoutStructureProvider;
+import com.liferay.layout.service.LayoutClassedModelUsageLocalService;
+import com.liferay.layout.test.util.ContentLayoutTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.test.util.CompanyConfigurationTemporarySwapper;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.test.TestInfo;
@@ -34,6 +43,7 @@ import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.UnicodePropertiesBuilder;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
@@ -127,6 +137,167 @@ public class CDNLayoutResponseHeaderContributorTest {
 			headerFields = _getHeaderFields(cookie, layout, true);
 
 			Assert.assertNull(headerFields.get("CDN-Cache-Control"));
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115752")
+	public void testContributeContentCacheTags() throws Exception {
+		long dlFileEntryClassNameId = PortalUtil.getClassNameId(
+			DLFileEntry.class);
+
+		AssetListEntry assetListEntry =
+			_assetListEntryLocalService.addAssetListEntry(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				RandomTestUtil.randomString(),
+				AssetListEntryTypeConstants.TYPE_DYNAMIC,
+				"anyAssetType=" + dlFileEntryClassNameId,
+				ServiceContextTestUtil.getServiceContext(
+					_group, TestPropsValues.getUserId()));
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		Layout draftLayout = layout.fetchDraftLayout();
+
+		ContentLayoutTestUtil.addCollectionDisplayToLayout(
+			JSONUtil.put(
+				"classNameId", PortalUtil.getClassNameId(AssetListEntry.class)
+			).put(
+				"classPK", assetListEntry.getAssetListEntryId()
+			).put(
+				"itemType", assetListEntry.getAssetEntryType()
+			).put(
+				"type", InfoListItemSelectorReturnType.class.getName()
+			),
+			draftLayout, _layoutStructureProvider, null, null, 0,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				draftLayout.getPlid()));
+
+		ContentLayoutTestUtil.publishLayout(draftLayout, layout);
+
+		Layout portletLayout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		LayoutTestUtil.addPortletToLayout(
+			portletLayout, AssetPublisherPortletKeys.ASSET_PUBLISHER,
+			HashMapBuilder.put(
+				"anyAssetType",
+				new String[] {String.valueOf(dlFileEntryClassNameId)}
+			).build());
+
+		long companyId = TestPropsValues.getCompanyId();
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					_getCompanyConfigurationTemporarySwapper(companyId)) {
+
+			String dlFileEntryCollectionCacheTag = StringBundler.concat(
+				"lfr-l", _group.getGroupId(), "-", dlFileEntryClassNameId);
+
+			Assert.assertEquals(
+				SetUtil.fromArray(
+					"lfr-c" + companyId, dlFileEntryCollectionCacheTag,
+					"lfr-p" + layout.getPlid(), "lfr-s" + _group.getGroupId()),
+				_getCacheTags(layout, false));
+			Assert.assertEquals(
+				SetUtil.fromArray(
+					"lfr-c" + companyId, dlFileEntryCollectionCacheTag,
+					StringBundler.concat(
+						"lfr-l", _group.getGroupId(), "-",
+						PortalUtil.getClassNameId(AssetEntry.class)),
+					"lfr-p" + portletLayout.getPlid(),
+					"lfr-s" + _group.getGroupId()),
+				_getCacheTags(portletLayout, false));
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115752")
+	public void testContributeContentCacheTagsWithOtherScopes()
+		throws Exception {
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		long dlFileEntryClassNameId = PortalUtil.getClassNameId(
+			DLFileEntry.class);
+
+		AssetListEntry assetListEntry =
+			_assetListEntryLocalService.addAssetListEntry(
+				null, TestPropsValues.getUserId(), _otherGroup.getGroupId(),
+				RandomTestUtil.randomString(),
+				AssetListEntryTypeConstants.TYPE_DYNAMIC,
+				UnicodePropertiesBuilder.create(
+					true
+				).put(
+					"anyAssetType", String.valueOf(dlFileEntryClassNameId)
+				).put(
+					"groupIds",
+					StringBundler.concat(
+						_otherGroup.getGroupId(), StringPool.COMMA,
+						_group.getGroupId())
+				).buildString(),
+				ServiceContextTestUtil.getServiceContext(
+					_otherGroup, TestPropsValues.getUserId()));
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		Layout draftLayout = layout.fetchDraftLayout();
+
+		ContentLayoutTestUtil.addCollectionDisplayToLayout(
+			JSONUtil.put(
+				"classNameId", PortalUtil.getClassNameId(AssetListEntry.class)
+			).put(
+				"classPK", assetListEntry.getAssetListEntryId()
+			).put(
+				"itemType", assetListEntry.getAssetEntryType()
+			).put(
+				"type", InfoListItemSelectorReturnType.class.getName()
+			),
+			draftLayout, _layoutStructureProvider, null, null, 0,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				draftLayout.getPlid()));
+
+		ContentLayoutTestUtil.publishLayout(draftLayout, layout);
+
+		long classPK = RandomTestUtil.randomLong();
+
+		_layoutClassedModelUsageLocalService.addLayoutClassedModelUsage(
+			_group.getGroupId(), null,
+			PortalUtil.getClassNameId(JournalArticle.class), classPK,
+			RandomTestUtil.randomString(),
+			PortalUtil.getClassNameId(FragmentEntryLink.class),
+			layout.getPlid(),
+			ServiceContextTestUtil.getServiceContext(
+				_group, TestPropsValues.getUserId()));
+
+		long companyId = TestPropsValues.getCompanyId();
+
+		Set<String> cacheTags = SetUtil.fromArray(
+			"lfr-c" + companyId, "lfr-p" + layout.getPlid(),
+			"lfr-s" + _group.getGroupId());
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					_getCompanyConfigurationTemporarySwapper(0, companyId)) {
+
+			Assert.assertEquals(cacheTags, _getCacheTags(layout, false));
+		}
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					_getCompanyConfigurationTemporarySwapper(companyId)) {
+
+			cacheTags.add(
+				StringBundler.concat(
+					"lfr-l", _group.getGroupId(), "-", dlFileEntryClassNameId));
+			cacheTags.add(
+				StringBundler.concat(
+					"lfr-l", _otherGroup.getGroupId(), "-",
+					dlFileEntryClassNameId));
+			cacheTags.add("lfr-wc" + classPK);
+
+			Assert.assertEquals(cacheTags, _getCacheTags(layout, false));
 		}
 	}
 
@@ -323,13 +494,14 @@ public class CDNLayoutResponseHeaderContributorTest {
 	}
 
 	private CompanyConfigurationTemporarySwapper
-			_getCompanyConfigurationTemporarySwapper(long companyId)
+			_getCompanyConfigurationTemporarySwapper(
+				int cacheControlMaxAge, long companyId)
 		throws Exception {
 
 		return new CompanyConfigurationTemporarySwapper(
 			companyId, "com.liferay.cdn.configuration.CDNConfiguration",
 			HashMapDictionaryBuilder.<String, Object>put(
-				"cacheControlMaxAge", _CACHE_CONTROL_MAX_AGE
+				"cacheControlMaxAge", cacheControlMaxAge
 			).put(
 				"cacheControlStaleIfError", _CACHE_CONTROL_STALE_IF_ERROR
 			).put(
@@ -342,6 +514,14 @@ public class CDNLayoutResponseHeaderContributorTest {
 			).put(
 				"providerKey", "custom"
 			).build());
+	}
+
+	private CompanyConfigurationTemporarySwapper
+			_getCompanyConfigurationTemporarySwapper(long companyId)
+		throws Exception {
+
+		return _getCompanyConfigurationTemporarySwapper(
+			_CACHE_CONTROL_MAX_AGE, companyId);
 	}
 
 	private String _getCookie(Map<String, List<String>> headerFields) {
@@ -412,6 +592,16 @@ public class CDNLayoutResponseHeaderContributorTest {
 
 	@DeleteAfterTestRun
 	private Group _group;
+
+	@Inject
+	private LayoutClassedModelUsageLocalService
+		_layoutClassedModelUsageLocalService;
+
+	@Inject
+	private LayoutStructureProvider _layoutStructureProvider;
+
+	@DeleteAfterTestRun
+	private Group _otherGroup;
 
 	@Inject
 	private SegmentsExperienceLocalService _segmentsExperienceLocalService;
