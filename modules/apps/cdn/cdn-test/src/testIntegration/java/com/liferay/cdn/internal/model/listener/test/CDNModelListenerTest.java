@@ -84,6 +84,7 @@ import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.TimeZoneUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
@@ -107,6 +108,7 @@ import java.io.Serializable;
 
 import java.net.InetSocketAddress;
 
+import java.util.Date;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
@@ -455,6 +457,68 @@ public class CDNModelListenerTest {
 				_serviceContext);
 
 			_assertPurge(cacheTags);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118074")
+	public void testJournalArticleModelListenerWithCheckArticles()
+		throws Exception {
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			JournalArticle journalArticle1 = _addScheduledJournalArticle();
+			JournalArticle journalArticle2 = _addScheduledJournalArticle();
+
+			_journalArticleLocalService.checkArticles(_group.getCompanyId());
+
+			_assertNoPurge();
+
+			_assertStatus(journalArticle1, WorkflowConstants.STATUS_SCHEDULED);
+			_assertStatus(journalArticle2, WorkflowConstants.STATUS_SCHEDULED);
+
+			_updateDisplayDate(journalArticle1);
+			_updateDisplayDate(journalArticle2);
+
+			_assertNoPurge();
+
+			_journalArticleLocalService.checkArticles(_group.getCompanyId());
+
+			_assertPurge(
+				"lfr-wc" + journalArticle1.getResourcePrimKey(),
+				"lfr-wc" + journalArticle2.getResourcePrimKey(),
+				StringBundler.concat(
+					"lfr-l", _group.getGroupId(), "-",
+					_portal.getClassNameId(JournalArticle.class)),
+				"lfr-x" + _group.getGroupId());
+
+			_assertStatus(journalArticle1, WorkflowConstants.STATUS_APPROVED);
+			_assertStatus(journalArticle2, WorkflowConstants.STATUS_APPROVED);
+
+			JournalArticle journalArticle3 = JournalTestUtil.addArticle(
+				_group.getGroupId(),
+				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+			String[] cacheTags = _getJournalArticleCacheTags(journalArticle3);
+
+			_assertPurge(cacheTags);
+
+			journalArticle3.setExpirationDate(
+				new Date(System.currentTimeMillis() - Time.HOUR));
+
+			journalArticle3 = _journalArticleLocalService.updateJournalArticle(
+				journalArticle3);
+
+			_assertPurge(cacheTags);
+
+			_journalArticleLocalService.checkArticles(_group.getCompanyId());
+
+			_assertPurge(cacheTags);
+
+			_assertStatus(journalArticle3, WorkflowConstants.STATUS_EXPIRED);
 		}
 	}
 
@@ -1069,6 +1133,19 @@ public class CDNModelListenerTest {
 			serviceContext);
 	}
 
+	private JournalArticle _addScheduledJournalArticle() throws Exception {
+		return JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			JournalArticleConstants.CLASS_NAME_ID_DEFAULT, StringPool.BLANK,
+			true, RandomTestUtil.randomLocaleStringMap(),
+			RandomTestUtil.randomLocaleStringMap(),
+			RandomTestUtil.randomLocaleStringMap(), null,
+			LocaleUtil.getSiteDefault(),
+			new Date(System.currentTimeMillis() + Time.DAY), null, true, true,
+			_serviceContext);
+	}
+
 	private void _assertNoPurge() throws Exception {
 		Assert.assertNull(_bodies.poll(2, TimeUnit.SECONDS));
 	}
@@ -1086,6 +1163,15 @@ public class CDNModelListenerTest {
 				JSONUtil.toStringList(jsonObject.getJSONArray("tags"))));
 
 		_assertNoPurge();
+	}
+
+	private void _assertStatus(JournalArticle journalArticle, int status)
+		throws Exception {
+
+		journalArticle = _journalArticleLocalService.getArticle(
+			journalArticle.getId());
+
+		Assert.assertEquals(status, journalArticle.getStatus());
 	}
 
 	private CompanyConfigurationTemporarySwapper
@@ -1149,6 +1235,18 @@ public class CDNModelListenerTest {
 
 			},
 			null);
+	}
+
+	private void _updateDisplayDate(JournalArticle journalArticle)
+		throws Exception {
+
+		journalArticle = _journalArticleLocalService.getArticle(
+			journalArticle.getId());
+
+		journalArticle.setDisplayDate(
+			new Date(System.currentTimeMillis() - Time.HOUR));
+
+		_journalArticleLocalService.updateJournalArticle(journalArticle);
 	}
 
 	private void _updateVirtualHosts(
