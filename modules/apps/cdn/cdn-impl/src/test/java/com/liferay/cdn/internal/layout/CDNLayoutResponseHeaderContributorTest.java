@@ -22,6 +22,8 @@ import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
+import com.liferay.segments.constants.SegmentsWebKeys;
+import com.liferay.segments.service.SegmentsExperienceLocalService;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
@@ -122,6 +124,9 @@ public class CDNLayoutResponseHeaderContributorTest {
 		ReflectionTestUtil.setFieldValue(
 			_cdnLayoutResponseHeaderContributor, "_configurationProvider",
 			_configurationProvider);
+		ReflectionTestUtil.setFieldValue(
+			_cdnLayoutResponseHeaderContributor,
+			"_segmentsExperienceLocalService", _segmentsExperienceLocalService);
 
 		_mockHttpServletRequest.setAttribute(
 			WebKeys.THEME_DISPLAY, _themeDisplay);
@@ -326,6 +331,37 @@ public class CDNLayoutResponseHeaderContributorTest {
 	}
 
 	@Test
+	@TestInfo("LPD-118085")
+	public void testContributeCDNCacheControlHeaderWithSegmentsExperiences()
+		throws Exception {
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlMaxAge()
+		).thenReturn(
+			RandomTestUtil.randomInt()
+		);
+
+		Assert.assertNotNull(
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+
+		Mockito.verifyNoInteractions(_segmentsExperienceLocalService);
+
+		_mockHttpServletRequest.setAttribute(
+			SegmentsWebKeys.SEGMENTS_EXPERIENCE_IDS,
+			new long[] {RandomTestUtil.randomLong()});
+
+		_setSegmentsExperiencesCount(1);
+
+		Assert.assertNotNull(
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+
+		_setSegmentsExperiencesCount(2);
+
+		Assert.assertNull(
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+	}
+
+	@Test
 	@TestInfo("LPD-115489")
 	public void testContributeWithPrivateOrDraftLayout() throws Exception {
 		Mockito.when(
@@ -383,6 +419,15 @@ public class CDNLayoutResponseHeaderContributorTest {
 		return httpServletResponse.getHeader(_CDN_CACHE_CONTROL_HEADER_NAME);
 	}
 
+	private void _setSegmentsExperiencesCount(int segmentsExperiencesCount) {
+		Mockito.when(
+			_segmentsExperienceLocalService.getSegmentsExperiencesCount(
+				_GROUP_ID, _PLID, true)
+		).thenReturn(
+			segmentsExperiencesCount
+		);
+	}
+
 	private static final String _CACHE_TAG_HEADER_NAME =
 		RandomTestUtil.randomString();
 
@@ -414,6 +459,9 @@ public class CDNLayoutResponseHeaderContributorTest {
 	private final MockHttpServletRequest _mockHttpServletRequest =
 		new MockHttpServletRequest(
 			HttpMethods.GET, RandomTestUtil.randomString());
+	private final SegmentsExperienceLocalService
+		_segmentsExperienceLocalService = Mockito.mock(
+			SegmentsExperienceLocalService.class);
 	private final ThemeDisplay _themeDisplay = new ThemeDisplay();
 
 }
