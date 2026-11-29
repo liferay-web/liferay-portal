@@ -37,10 +37,14 @@ import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
 import com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalService;
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.object.constants.ObjectDefinitionConstants;
+import com.liferay.object.field.builder.TextObjectFieldBuilder;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntry;
+import com.liferay.object.model.ObjectField;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
+import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -72,6 +76,7 @@ import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -102,6 +107,8 @@ import java.io.Serializable;
 
 import java.net.InetSocketAddress;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
@@ -444,7 +451,8 @@ public class CDNModelListenerTest {
 				cdnCompanyConfigurationTemporarySwapper =
 					_getCDNCompanyConfigurationTemporarySwapper()) {
 
-			_addLaunchSetObjectEntry(layout);
+			ObjectEntry launchEntryObjectEntry = _addLaunchSetObjectEntry(
+				layout);
 
 			_assertNoPurge();
 
@@ -472,7 +480,11 @@ public class CDNModelListenerTest {
 					return null;
 				});
 
-			_assertPurge("lfr-p" + layout.getPlid());
+			_assertPurge(
+				ArrayUtil.append(
+					_getObjectEntryCacheTags(launchEntryObjectEntry),
+					_getObjectEntryCacheTags(_launchSetObjectEntry),
+					new String[] {"lfr-p" + layout.getPlid()}));
 		}
 	}
 
@@ -741,6 +753,82 @@ public class CDNModelListenerTest {
 	@FeatureFlag("LPD-107638")
 	@Test
 	@TestInfo("LPD-115753")
+	public void testObjectEntryModelListener() throws Exception {
+		_objectDefinition = ObjectDefinitionTestUtil.publishObjectDefinition(
+			true, false, false, _getObjectFields(),
+			ObjectDefinitionConstants.SCOPE_SITE);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			ServiceContext serviceContext =
+				(ServiceContext)_serviceContext.clone();
+
+			serviceContext.setWorkflowAction(
+				WorkflowConstants.ACTION_SAVE_DRAFT);
+
+			ObjectEntry objectEntry = _objectEntryLocalService.addObjectEntry(
+				_group.getGroupId(), TestPropsValues.getUserId(),
+				_objectDefinition.getObjectDefinitionId(), 0, null,
+				_getObjectEntryValues(), serviceContext);
+
+			_assertNoPurge();
+
+			_objectEntryLocalService.updateObjectEntry(
+				TestPropsValues.getUserId(), objectEntry.getObjectEntryId(), 0,
+				_getObjectEntryValues(), _serviceContext);
+
+			String[] cacheTags = _getObjectEntryCacheTags(objectEntry);
+
+			_assertPurge(cacheTags);
+
+			_objectEntryLocalService.deleteObjectEntry(
+				objectEntry.getObjectEntryId());
+
+			_assertPurge(cacheTags);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testObjectEntryModelListenerWithCompanyScope()
+		throws Exception {
+
+		_objectDefinition = ObjectDefinitionTestUtil.publishObjectDefinition(
+			_getObjectFields(), ObjectDefinitionConstants.SCOPE_COMPANY);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			ObjectEntry objectEntry = _objectEntryLocalService.addObjectEntry(
+				0, TestPropsValues.getUserId(),
+				_objectDefinition.getObjectDefinitionId(), 0, null,
+				_getObjectEntryValues(), _serviceContext);
+
+			String[] cacheTags = _getObjectEntryCacheTags(objectEntry);
+
+			_assertPurge(cacheTags);
+
+			FriendlyURLEntry friendlyURLEntry =
+				_friendlyURLEntryLocalService.getMainFriendlyURLEntry(
+					_portal.getClassNameId(_objectDefinition.getClassName()),
+					objectEntry.getObjectEntryId());
+
+			_objectEntryLocalService.deleteObjectEntry(
+				objectEntry.getObjectEntryId());
+
+			_assertPurge(
+				ArrayUtil.append(
+					cacheTags, "lfr-x" + friendlyURLEntry.getGroupId()));
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
 	public void testSiteNavigationMenuItemModelListener() throws Exception {
 		SiteNavigationMenu siteNavigationMenu =
 			_siteNavigationMenuLocalService.addSiteNavigationMenu(
@@ -880,7 +968,9 @@ public class CDNModelListenerTest {
 			objectEntry.getObjectEntryId());
 	}
 
-	private void _addLaunchSetObjectEntry(Layout layout) throws Exception {
+	private ObjectEntry _addLaunchSetObjectEntry(Layout layout)
+		throws Exception {
+
 		_launchSetObjectEntry = _addObjectEntry(
 			"LaunchSet",
 			HashMapBuilder.<String, Serializable>put(
@@ -901,6 +991,8 @@ public class CDNModelListenerTest {
 			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
 				launchDraftLayout.getPlid()),
 			FragmentConstants.TYPE_COMPONENT);
+
+		return launchEntryObjectEntry;
 	}
 
 	private LayoutPageTemplateEntry _addLayoutPageTemplateEntry()
@@ -971,6 +1063,32 @@ public class CDNModelListenerTest {
 					"http://127.0.0.1:", inetSocketAddress.getPort(), "/purge")
 			).put(
 				"providerKey", "custom"
+			).build());
+	}
+
+	private String[] _getObjectEntryCacheTags(ObjectEntry objectEntry) {
+		return new String[] {
+			"lfr-o" + objectEntry.getObjectEntryId(),
+			StringBundler.concat(
+				"lfr-l", objectEntry.getGroupId(), "-",
+				_portal.getClassNameId(objectEntry.getModelClassName())),
+			"lfr-x" + objectEntry.getGroupId()
+		};
+	}
+
+	private Map<String, Serializable> _getObjectEntryValues() {
+		return HashMapBuilder.<String, Serializable>put(
+			"name", RandomTestUtil.randomString()
+		).build();
+	}
+
+	private List<ObjectField> _getObjectFields() {
+		return Collections.singletonList(
+			new TextObjectFieldBuilder(
+			).labelMap(
+				RandomTestUtil.randomLocaleStringMap()
+			).name(
+				"name"
 			).build());
 	}
 
@@ -1068,6 +1186,9 @@ public class CDNModelListenerTest {
 
 	@Inject
 	private LayoutSetLocalService _layoutSetLocalService;
+
+	@DeleteAfterTestRun
+	private ObjectDefinition _objectDefinition;
 
 	@Inject
 	private ObjectDefinitionLocalService _objectDefinitionLocalService;

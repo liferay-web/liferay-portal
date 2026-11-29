@@ -11,6 +11,12 @@ import com.liferay.change.tracking.service.CTCollectionLocalService;
 import com.liferay.change.tracking.service.CTCollectionService;
 import com.liferay.change.tracking.spi.listener.CTEventListener;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.object.constants.ObjectDefinitionConstants;
+import com.liferay.object.field.builder.TextObjectFieldBuilder;
+import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.model.ObjectEntry;
+import com.liferay.object.service.ObjectEntryLocalService;
+import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
@@ -29,10 +35,12 @@ import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
@@ -44,9 +52,11 @@ import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.InputStream;
+import java.io.Serializable;
 
 import java.net.InetSocketAddress;
 
+import java.util.Collections;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -105,6 +115,45 @@ public class CDNCTEventListenerTest {
 	@After
 	public void tearDown() {
 		_httpServer.stop(0);
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testAddObjectEntryWithCTCollection() throws Exception {
+		_objectDefinition = ObjectDefinitionTestUtil.publishObjectDefinition(
+			Collections.singletonList(
+				new TextObjectFieldBuilder(
+				).labelMap(
+					RandomTestUtil.randomLocaleStringMap()
+				).name(
+					"name"
+				).build()),
+			ObjectDefinitionConstants.SCOPE_SITE);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			CTCollection ctCollection = _addCTCollection();
+
+			try (SafeCloseable safeCloseable =
+					CTCollectionThreadLocal.setCTCollectionIdWithSafeCloseable(
+						ctCollection.getCtCollectionId())) {
+
+				ObjectEntry objectEntry =
+					_objectEntryLocalService.addObjectEntry(
+						_group.getGroupId(), TestPropsValues.getUserId(),
+						_objectDefinition.getObjectDefinitionId(), 0, null,
+						HashMapBuilder.<String, Serializable>put(
+							"name", RandomTestUtil.randomString()
+						).build(),
+						ServiceContextTestUtil.getServiceContext(
+							_group.getGroupId(), TestPropsValues.getUserId()));
+
+				_assertPurge(_getObjectEntryCacheTags(objectEntry));
+			}
+		}
 	}
 
 	@FeatureFlag("LPD-107638")
@@ -343,6 +392,16 @@ public class CDNCTEventListenerTest {
 			).build());
 	}
 
+	private String[] _getObjectEntryCacheTags(ObjectEntry objectEntry) {
+		return new String[] {
+			"lfr-o" + objectEntry.getObjectEntryId(),
+			StringBundler.concat(
+				"lfr-l", objectEntry.getGroupId(), "-",
+				_portal.getClassNameId(objectEntry.getModelClassName())),
+			"lfr-x" + objectEntry.getGroupId()
+		};
+	}
+
 	private final BlockingQueue<String> _bodies = new LinkedBlockingQueue<>();
 
 	@Inject
@@ -361,5 +420,14 @@ public class CDNCTEventListenerTest {
 
 	@Inject
 	private LayoutSetLocalService _layoutSetLocalService;
+
+	@DeleteAfterTestRun
+	private ObjectDefinition _objectDefinition;
+
+	@Inject
+	private ObjectEntryLocalService _objectEntryLocalService;
+
+	@Inject
+	private Portal _portal;
 
 }
