@@ -67,6 +67,12 @@ public interface CDNConfiguration {
 	public String serviceId();
 
 	@Meta.AD(
+		deflt = "true", description = "cdn-signed-in-marker-enabled-help",
+		name = "signed-in-marker-enabled", required = false
+	)
+	public boolean signedInMarkerEnabled();
+
+	@Meta.AD(
 		deflt = "true", description = "cdn-soft-purge-help",
 		name = "soft-purge", required = false
 	)
