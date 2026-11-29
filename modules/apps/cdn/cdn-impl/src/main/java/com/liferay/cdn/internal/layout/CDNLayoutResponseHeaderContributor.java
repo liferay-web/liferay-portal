@@ -17,13 +17,17 @@ import com.liferay.portal.kernel.layout.LayoutResponseHeaderContributor;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.servlet.HttpHeaders;
 import com.liferay.portal.kernel.servlet.HttpMethods;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 
 import java.util.Objects;
 
@@ -69,6 +73,14 @@ public class CDNLayoutResponseHeaderContributor
 			_configurationProvider.getCompanyConfiguration(
 				CDNConfiguration.class, layout.getCompanyId());
 
+		if ((cdnConfiguration.cacheControlMaxAge() > 0) &&
+			_isShareable(httpServletResponse, themeDisplay)) {
+
+			httpServletResponse.setHeader(
+				cdnProvider.getCDNCacheControlHeaderName(),
+				"max-age=" + cdnConfiguration.cacheControlMaxAge());
+		}
+
 		if (!cdnConfiguration.emitCacheTags()) {
 			return;
 		}
@@ -91,6 +103,37 @@ public class CDNLayoutResponseHeaderContributor
 			StringUtil.merge(
 				cdnCacheTagBuilder.build(),
 				cdnProvider.getCacheTagHeaderSeparator()));
+	}
+
+	private boolean _hasCookies(HttpServletResponse httpServletResponse) {
+		if (httpServletResponse instanceof HttpServletResponseWrapper) {
+			HttpServletResponseWrapper httpServletResponseWrapper =
+				(HttpServletResponseWrapper)httpServletResponse;
+
+			return _hasCookies(
+				(HttpServletResponse)httpServletResponseWrapper.getResponse());
+		}
+
+		return httpServletResponse.containsHeader(HttpHeaders.SET_COOKIE);
+	}
+
+	private boolean _isShareable(
+		HttpServletResponse httpServletResponse, ThemeDisplay themeDisplay) {
+
+		if ((httpServletResponse.getStatus() != HttpServletResponse.SC_OK) ||
+			_hasCookies(httpServletResponse)) {
+
+			return false;
+		}
+
+		String languageId = themeDisplay.getI18nLanguageId();
+
+		if (Validator.isNull(languageId)) {
+			languageId = LocaleUtil.toLanguageId(
+				themeDisplay.getSiteDefaultLocale());
+		}
+
+		return Objects.equals(themeDisplay.getLanguageId(), languageId);
 	}
 
 	@Reference

@@ -23,6 +23,12 @@ import com.liferay.portal.configuration.metatype.annotations.ExtendedObjectClass
 public interface CDNConfiguration {
 
 	@Meta.AD(
+		deflt = "300", description = "cdn-cache-control-max-age-help",
+		min = "0", name = "cache-control-max-age", required = false
+	)
+	public int cacheControlMaxAge();
+
+	@Meta.AD(
 		deflt = "2000", description = "cdn-coalesce-window-ms-help",
 		name = "coalesce-window-ms", required = false
 	)
