@@ -9,6 +9,7 @@ import com.liferay.cdn.info.item.provider.InfoItemCDNCacheTagProvider;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.info.item.InfoItemServiceRegistry;
 import com.liferay.info.search.InfoSearchClassMapperRegistry;
+import com.liferay.journal.model.JournalArticle;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.repository.model.FileEntry;
@@ -90,6 +91,8 @@ public class CDNCacheTagBuilderTestUtil {
 	private static final Map<String, String> _cacheTagPrefixes =
 		HashMapBuilder.put(
 			FileEntry.class.getName(), "file-entry"
+		).put(
+			JournalArticle.class.getName(), "journal-article"
 		).put(
 			Layout.class.getName(), "layout"
 		).build();
