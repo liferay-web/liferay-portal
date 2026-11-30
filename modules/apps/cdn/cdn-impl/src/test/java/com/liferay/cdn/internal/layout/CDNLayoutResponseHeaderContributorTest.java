@@ -362,6 +362,82 @@ public class CDNLayoutResponseHeaderContributorTest {
 	}
 
 	@Test
+	@TestInfo("LPD-118085")
+	public void testContributeCDNCacheControlHeaderWithStaleDirectives()
+		throws Exception {
+
+		int cacheControlMaxAge = RandomTestUtil.randomInt();
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlMaxAge()
+		).thenReturn(
+			cacheControlMaxAge
+		);
+
+		int cacheControlStaleIfError = RandomTestUtil.randomInt();
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlStaleIfError()
+		).thenReturn(
+			cacheControlStaleIfError
+		);
+
+		int cacheControlStaleWhileRevalidate = RandomTestUtil.randomInt();
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlStaleWhileRevalidate()
+		).thenReturn(
+			cacheControlStaleWhileRevalidate
+		);
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"max-age=", cacheControlMaxAge, ", stale-while-revalidate=",
+				cacheControlStaleWhileRevalidate, ", stale-if-error=",
+				cacheControlStaleIfError),
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlStaleWhileRevalidate()
+		).thenReturn(
+			0
+		);
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"max-age=", cacheControlMaxAge, ", stale-if-error=",
+				cacheControlStaleIfError),
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlStaleIfError()
+		).thenReturn(
+			0
+		);
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlStaleWhileRevalidate()
+		).thenReturn(
+			cacheControlStaleWhileRevalidate
+		);
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"max-age=", cacheControlMaxAge, ", stale-while-revalidate=",
+				cacheControlStaleWhileRevalidate),
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+
+		Mockito.when(
+			_cdnConfiguration.cacheControlMaxAge()
+		).thenReturn(
+			0
+		);
+
+		Assert.assertNull(
+			_getCDNCacheControlHeaderValue(new MockHttpServletResponse()));
+	}
+
+	@Test
 	@TestInfo("LPD-115489")
 	public void testContributeWithPrivateOrDraftLayout() throws Exception {
 		Mockito.when(

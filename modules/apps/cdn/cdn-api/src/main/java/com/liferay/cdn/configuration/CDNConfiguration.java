@@ -29,6 +29,20 @@ public interface CDNConfiguration {
 	public int cacheControlMaxAge();
 
 	@Meta.AD(
+		deflt = "86400", description = "cdn-cache-control-stale-if-error-help",
+		min = "0", name = "cache-control-stale-if-error", required = false
+	)
+	public int cacheControlStaleIfError();
+
+	@Meta.AD(
+		deflt = "86400",
+		description = "cdn-cache-control-stale-while-revalidate-help",
+		min = "0", name = "cache-control-stale-while-revalidate",
+		required = false
+	)
+	public int cacheControlStaleWhileRevalidate();
+
+	@Meta.AD(
 		deflt = "2000", description = "cdn-coalesce-window-ms-help",
 		name = "coalesce-window-ms", required = false
 	)
