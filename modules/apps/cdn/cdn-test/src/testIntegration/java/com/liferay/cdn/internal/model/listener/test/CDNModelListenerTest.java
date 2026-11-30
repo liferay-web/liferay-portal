@@ -11,6 +11,13 @@ import com.liferay.asset.display.page.model.AssetDisplayPageEntry;
 import com.liferay.asset.display.page.service.AssetDisplayPageEntryLocalService;
 import com.liferay.asset.kernel.model.AssetCategory;
 import com.liferay.asset.kernel.model.AssetEntry;
+import com.liferay.asset.kernel.model.AssetTag;
+import com.liferay.asset.kernel.model.AssetVocabulary;
+import com.liferay.asset.kernel.model.AssetVocabularyConstants;
+import com.liferay.asset.kernel.service.AssetCategoryLocalService;
+import com.liferay.asset.kernel.service.AssetEntryLocalService;
+import com.liferay.asset.kernel.service.AssetTagLocalService;
+import com.liferay.asset.kernel.service.AssetVocabularyLocalService;
 import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
 import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
@@ -87,6 +94,7 @@ import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.TimeZoneUtil;
+import com.liferay.portal.kernel.util.UnicodePropertiesBuilder;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
@@ -95,6 +103,7 @@ import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.segments.constants.SegmentsEntryConstants;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
 import com.liferay.site.navigation.constants.SiteNavigationConstants;
+import com.liferay.site.navigation.menu.item.layout.constants.SiteNavigationMenuItemTypeConstants;
 import com.liferay.site.navigation.model.SiteNavigationMenu;
 import com.liferay.site.navigation.service.SiteNavigationMenuItemLocalService;
 import com.liferay.site.navigation.service.SiteNavigationMenuLocalService;
@@ -179,6 +188,141 @@ public class CDNModelListenerTest {
 		}
 
 		ServiceContextThreadLocal.popServiceContext();
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118087")
+	public void testAssetCategoryModelListener() throws Exception {
+		AssetVocabulary assetVocabulary =
+			_assetVocabularyLocalService.addVocabulary(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				RandomTestUtil.randomString(), _serviceContext);
+
+		AssetCategory assetCategory = _assetCategoryLocalService.addCategory(
+			TestPropsValues.getUserId(), _group.getGroupId(),
+			RandomTestUtil.randomString(), assetVocabulary.getVocabularyId(),
+			_serviceContext);
+
+		AssetVocabulary internalAssetVocabulary =
+			_assetVocabularyLocalService.addVocabulary(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				RandomTestUtil.randomString(),
+				HashMapBuilder.put(
+					LocaleUtil.getSiteDefault(), RandomTestUtil.randomString()
+				).build(),
+				null, null, AssetVocabularyConstants.VISIBILITY_TYPE_INTERNAL,
+				_serviceContext);
+
+		AssetCategory internalAssetCategory =
+			_assetCategoryLocalService.addCategory(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				RandomTestUtil.randomString(),
+				internalAssetVocabulary.getVocabularyId(), _serviceContext);
+
+		Layout layout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		_assetEntryLocalService.updateEntry(
+			TestPropsValues.getUserId(), _group.getGroupId(), null, null,
+			Layout.class.getName(), layout.getPlid(), null, 0,
+			new long[] {
+				assetCategory.getCategoryId(),
+				internalAssetCategory.getCategoryId()
+			},
+			null, true, true, null, null, null, null, null,
+			RandomTestUtil.randomString(), null, null, null, null, 0, 0,
+			(Double)null);
+
+		SiteNavigationMenu siteNavigationMenu =
+			_siteNavigationMenuLocalService.addSiteNavigationMenu(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				RandomTestUtil.randomString(),
+				SiteNavigationConstants.TYPE_DEFAULT, _serviceContext);
+
+		_siteNavigationMenuItemLocalService.addSiteNavigationMenuItem(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			siteNavigationMenu.getSiteNavigationMenuId(), 0,
+			SiteNavigationMenuItemTypeConstants.ASSET_VOCABULARY,
+			UnicodePropertiesBuilder.put(
+				"externalReferenceCode",
+				assetVocabulary.getExternalReferenceCode()
+			).buildString(),
+			_serviceContext);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			_assetCategoryLocalService.updateCategory(
+				assetCategory.getExternalReferenceCode(),
+				TestPropsValues.getUserId(), assetCategory.getCategoryId(),
+				assetCategory.getParentCategoryId(),
+				assetCategory.getTitleMap(),
+				HashMapBuilder.put(
+					LocaleUtil.getSiteDefault(), RandomTestUtil.randomString()
+				).build(),
+				assetCategory.getVocabularyId(), null, _serviceContext);
+
+			_assertNoPurge();
+
+			_assetCategoryLocalService.updateCategory(
+				internalAssetCategory.getExternalReferenceCode(),
+				TestPropsValues.getUserId(),
+				internalAssetCategory.getCategoryId(),
+				internalAssetCategory.getParentCategoryId(),
+				HashMapBuilder.put(
+					LocaleUtil.getSiteDefault(), RandomTestUtil.randomString()
+				).build(),
+				internalAssetCategory.getDescriptionMap(),
+				internalAssetCategory.getVocabularyId(), null, _serviceContext);
+
+			_assertNoPurge();
+
+			_assetCategoryLocalService.updateCategory(
+				assetCategory.getExternalReferenceCode(),
+				TestPropsValues.getUserId(), assetCategory.getCategoryId(),
+				assetCategory.getParentCategoryId(),
+				HashMapBuilder.put(
+					LocaleUtil.getSiteDefault(), RandomTestUtil.randomString()
+				).build(),
+				assetCategory.getDescriptionMap(),
+				assetCategory.getVocabularyId(), null, _serviceContext);
+
+			String overflowCacheTag = "lfr-x" + _group.getGroupId();
+			String pageCacheTag = "lfr-p" + layout.getPlid();
+			String siteCacheTag = "lfr-s" + _group.getGroupId();
+
+			_assertPurge(overflowCacheTag, pageCacheTag, siteCacheTag);
+
+			AssetCategory parentAssetCategory =
+				_assetCategoryLocalService.addCategory(
+					TestPropsValues.getUserId(), _group.getGroupId(),
+					RandomTestUtil.randomString(),
+					assetVocabulary.getVocabularyId(), _serviceContext);
+
+			_assertNoPurge();
+
+			_assetCategoryLocalService.moveCategory(
+				assetCategory.getCategoryId(),
+				parentAssetCategory.getCategoryId(),
+				assetVocabulary.getVocabularyId(), _serviceContext);
+
+			_assertPurge(overflowCacheTag, pageCacheTag, siteCacheTag);
+
+			_assetCategoryLocalService.deleteCategory(
+				internalAssetCategory.getCategoryId());
+
+			_assertNoPurge();
+
+			_assetCategoryLocalService.deleteCategory(
+				assetCategory.getCategoryId());
+
+			_assertPurge(
+				StringBundler.concat(
+					"lfr-l", _group.getGroupId(), "-",
+					_portal.getClassNameId(Layout.class)),
+				overflowCacheTag, pageCacheTag, siteCacheTag);
+		}
 	}
 
 	@FeatureFlag("LPD-107638")
@@ -271,6 +415,59 @@ public class CDNModelListenerTest {
 				assetListEntry.getAssetListEntryId());
 
 			_assertPurge(assetEntryCollectionCacheTag, overflowCacheTag);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118087")
+	public void testAssetTagModelListener() throws Exception {
+		Layout layout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		String name = RandomTestUtil.randomString();
+
+		_assetEntryLocalService.updateEntry(
+			TestPropsValues.getUserId(), _group.getGroupId(), null, null,
+			Layout.class.getName(), layout.getPlid(), null, 0, null,
+			new String[] {name}, true, true, null, null, null, null, null,
+			RandomTestUtil.randomString(), null, null, null, null, 0, 0,
+			(Double)null);
+
+		AssetTag assetTag = _assetTagLocalService.getTag(
+			_group.getGroupId(), name);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			AssetTag otherAssetTag = _assetTagLocalService.addTag(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				RandomTestUtil.randomString(), _serviceContext);
+
+			_assertNoPurge();
+
+			_assetTagLocalService.updateTag(
+				assetTag.getExternalReferenceCode(),
+				TestPropsValues.getUserId(), assetTag.getTagId(),
+				RandomTestUtil.randomString(), _serviceContext);
+
+			String overflowCacheTag = "lfr-x" + _group.getGroupId();
+			String pageCacheTag = "lfr-p" + layout.getPlid();
+
+			_assertPurge(overflowCacheTag, pageCacheTag);
+
+			_assetTagLocalService.mergeTags(
+				assetTag.getTagId(), otherAssetTag.getTagId());
+
+			String collectionCacheTag = StringBundler.concat(
+				"lfr-l", _group.getGroupId(), "-",
+				_portal.getClassNameId(Layout.class));
+
+			_assertPurge(collectionCacheTag, overflowCacheTag, pageCacheTag);
+
+			_assetTagLocalService.deleteTag(otherAssetTag.getTagId());
+
+			_assertPurge(collectionCacheTag, overflowCacheTag, pageCacheTag);
 		}
 	}
 
@@ -1190,11 +1387,23 @@ public class CDNModelListenerTest {
 			Propagation.REQUIRED, new Class<?>[] {Exception.class});
 
 	@Inject
+	private AssetCategoryLocalService _assetCategoryLocalService;
+
+	@Inject
 	private AssetDisplayPageEntryLocalService
 		_assetDisplayPageEntryLocalService;
 
 	@Inject
+	private AssetEntryLocalService _assetEntryLocalService;
+
+	@Inject
 	private AssetListEntryLocalService _assetListEntryLocalService;
+
+	@Inject
+	private AssetTagLocalService _assetTagLocalService;
+
+	@Inject
+	private AssetVocabularyLocalService _assetVocabularyLocalService;
 
 	private final BlockingQueue<String> _bodies = new LinkedBlockingQueue<>();
 
