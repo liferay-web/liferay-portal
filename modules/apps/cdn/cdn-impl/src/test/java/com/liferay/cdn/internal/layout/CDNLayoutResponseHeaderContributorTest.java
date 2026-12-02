@@ -5,13 +5,15 @@
 
 package com.liferay.cdn.internal.layout;
 
-import com.liferay.cdn.internal.cache.tag.CDNCacheTagBuilderTestUtil;
 import com.liferay.cdn.configuration.CDNConfiguration;
+import com.liferay.cdn.internal.cache.tag.CDNCacheTagBuilderTestUtil;
 import com.liferay.cdn.provider.CDNProvider;
 import com.liferay.cdn.provider.CDNProviderRegistry;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
+import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.cookies.constants.CookiesConstants;
+import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.servlet.HttpMethods;
 import com.liferay.portal.kernel.servlet.MetaInfoCacheServletResponse;
@@ -30,6 +32,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -48,6 +51,13 @@ public class CDNLayoutResponseHeaderContributorTest {
 	@Rule
 	public static final LiferayUnitTestRule liferayUnitTestRule =
 		LiferayUnitTestRule.INSTANCE;
+
+	@BeforeClass
+	public static void setUpClass() {
+		JSONFactoryUtil jsonFactoryUtil = new JSONFactoryUtil();
+
+		jsonFactoryUtil.setJSONFactory(new JSONFactoryImpl());
+	}
 
 	@Before
 	public void setUp() throws Exception {
@@ -116,7 +126,8 @@ public class CDNLayoutResponseHeaderContributorTest {
 			_cdnLayoutResponseHeaderContributor, "_infoItemServiceRegistry",
 			CDNCacheTagBuilderTestUtil.mockInfoItemServiceRegistry());
 		ReflectionTestUtil.setFieldValue(
-			_cdnLayoutResponseHeaderContributor, "_infoSearchClassMapperRegistry",
+			_cdnLayoutResponseHeaderContributor,
+			"_infoSearchClassMapperRegistry",
 			CDNCacheTagBuilderTestUtil.mockInfoSearchClassMapperRegistry());
 		ReflectionTestUtil.setFieldValue(
 			_cdnLayoutResponseHeaderContributor, "_cdnProviderRegistry",

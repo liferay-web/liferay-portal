@@ -103,7 +103,7 @@ public class CDNLayoutResponseHeaderContributorTest {
 				null, layout, false);
 
 			Assert.assertEquals(
-				Collections.singletonList("max-age=" + _CACHE_CONTROL_MAX_AGE),
+				Collections.singletonList(_CDN_CACHE_CONTROL_HEADER_VALUE),
 				headerFields.get("CDN-Cache-Control"));
 
 			String cookie = _getCookie(headerFields);
@@ -111,7 +111,7 @@ public class CDNLayoutResponseHeaderContributorTest {
 			headerFields = _getHeaderFields(cookie, layout, false);
 
 			Assert.assertEquals(
-				Collections.singletonList("max-age=" + _CACHE_CONTROL_MAX_AGE),
+				Collections.singletonList(_CDN_CACHE_CONTROL_HEADER_VALUE),
 				headerFields.get("CDN-Cache-Control"));
 			Assert.assertNull(headerFields.get("Set-Cookie"));
 
@@ -234,6 +234,11 @@ public class CDNLayoutResponseHeaderContributorTest {
 			HashMapDictionaryBuilder.<String, Object>put(
 				"cacheControlMaxAge", _CACHE_CONTROL_MAX_AGE
 			).put(
+				"cacheControlStaleIfError", _CACHE_CONTROL_STALE_IF_ERROR
+			).put(
+				"cacheControlStaleWhileRevalidate",
+				_CACHE_CONTROL_STALE_WHILE_REVALIDATE
+			).put(
 				"emitCacheTags", true
 			).put(
 				"enabled", true
@@ -288,6 +293,18 @@ public class CDNLayoutResponseHeaderContributorTest {
 
 	private static final int _CACHE_CONTROL_MAX_AGE =
 		RandomTestUtil.randomInt();
+
+	private static final int _CACHE_CONTROL_STALE_IF_ERROR =
+		RandomTestUtil.randomInt();
+
+	private static final int _CACHE_CONTROL_STALE_WHILE_REVALIDATE =
+		RandomTestUtil.randomInt();
+
+	private static final String _CDN_CACHE_CONTROL_HEADER_VALUE =
+		StringBundler.concat(
+			"max-age=", _CACHE_CONTROL_MAX_AGE, ", stale-while-revalidate=",
+			_CACHE_CONTROL_STALE_WHILE_REVALIDATE, ", stale-if-error=",
+			_CACHE_CONTROL_STALE_IF_ERROR);
 
 	@DeleteAfterTestRun
 	private Group _group;
