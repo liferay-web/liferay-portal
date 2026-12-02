@@ -7,21 +7,41 @@ package com.liferay.cdn.internal.model.listener.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.counter.kernel.service.CounterLocalService;
+import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
+import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationSettingsMapFactoryUtil;
+import com.liferay.exportimport.kernel.configuration.constants.ExportImportConfigurationConstants;
+import com.liferay.exportimport.kernel.model.ExportImportConfiguration;
+import com.liferay.exportimport.kernel.service.ExportImportConfigurationLocalService;
+import com.liferay.exportimport.kernel.service.ExportImportLocalService;
+import com.liferay.exportimport.kernel.staging.StagingUtil;
+import com.liferay.exportimport.test.util.ExportImportTestUtil;
 import com.liferay.fragment.constants.FragmentConstants;
 import com.liferay.fragment.model.FragmentEntry;
 import com.liferay.fragment.service.FragmentEntryLocalService;
+import com.liferay.journal.constants.JournalContentPortletKeys;
+import com.liferay.launch.set.publisher.LaunchSetPublisher;
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.model.ObjectEntry;
+import com.liferay.object.service.ObjectDefinitionLocalService;
+import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.test.util.CompanyConfigurationTemporarySwapper;
+import com.liferay.portal.kernel.exception.ModelListenerException;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.model.BaseModelListener;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.model.ModelListener;
+import com.liferay.portal.kernel.model.PortletPreferences;
 import com.liferay.portal.kernel.model.VirtualHost;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.LayoutLocalService;
 import com.liferay.portal.kernel.service.LayoutSetLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -37,10 +57,13 @@ import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.TimeZoneUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
@@ -56,10 +79,13 @@ import com.liferay.style.book.service.StyleBookEntryLocalService;
 
 import com.sun.net.httpserver.HttpServer;
 
+import java.io.File;
 import java.io.InputStream;
+import java.io.Serializable;
 
 import java.net.InetSocketAddress;
 
+import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -72,6 +98,11 @@ import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.FrameworkUtil;
+import org.osgi.framework.ServiceRegistration;
 
 /**
  * @author Gianmarco Brunialti Masera
@@ -117,6 +148,11 @@ public class CDNModelListenerTest {
 	@After
 	public void tearDown() throws Exception {
 		_httpServer.stop(0);
+
+		if (_launchSetObjectEntry != null) {
+			_objectEntryLocalService.deleteObjectEntry(
+				_launchSetObjectEntry.getObjectEntryId());
+		}
 
 		ServiceContextThreadLocal.popServiceContext();
 	}
@@ -222,6 +258,187 @@ public class CDNModelListenerTest {
 				});
 
 			_assertPurge("lfr-p" + layout.getPlid());
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testLayoutModelListenerWithLaunchSetPublish() throws Throwable {
+		Layout layout = LayoutTestUtil.addTypeContentPublishedLayout(
+			_group, RandomTestUtil.randomString(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			_addLaunchSetObjectEntry(layout);
+
+			_assertNoPurge();
+
+			Assert.assertThrows(
+				PortalException.class,
+				() -> TransactionInvokerUtil.invoke(
+					_transactionConfig,
+					() -> {
+						_launchSetPublisher.publish(
+							_launchSetObjectEntry.getObjectEntryId());
+
+						throw new PortalException();
+					}));
+
+			_assertNoPurge();
+
+			TransactionInvokerUtil.invoke(
+				_transactionConfig,
+				() -> {
+					_launchSetPublisher.publish(
+						_launchSetObjectEntry.getObjectEntryId());
+
+					Assert.assertNull(_bodies.poll(1, TimeUnit.SECONDS));
+
+					return null;
+				});
+
+			_assertPurge("lfr-p" + layout.getPlid());
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testLayoutModelListenerWithLayoutImport() throws Throwable {
+		Layout layout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		File file = ExportImportTestUtil.exportLayoutsAsFile(_group, layout);
+
+		layout.setTitle(RandomTestUtil.randomString());
+
+		layout = _layoutLocalService.updateLayout(layout);
+
+		ExportImportConfiguration exportImportConfiguration =
+			_exportImportConfigurationLocalService.
+				addDraftExportImportConfiguration(
+					TestPropsValues.getUserId(),
+					ExportImportConfigurationConstants.TYPE_IMPORT_LAYOUT,
+					ExportImportConfigurationSettingsMapFactoryUtil.
+						buildImportLayoutSettingsMap(
+							TestPropsValues.getUserId(), _group.getGroupId(),
+							false, null,
+							ExportImportConfigurationParameterMapFactoryUtil.
+								buildParameterMap(),
+							LocaleUtil.US, TimeZoneUtil.GMT));
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			String message = RandomTestUtil.randomString();
+
+			try {
+				TransactionInvokerUtil.invoke(
+					_transactionConfig,
+					() -> {
+						_exportImportLocalService.importLayouts(
+							exportImportConfiguration, file);
+
+						throw new Exception(message);
+					});
+
+				Assert.fail();
+			}
+			catch (Exception exception) {
+				Assert.assertEquals(message, exception.getMessage());
+			}
+
+			_assertNoPurge();
+
+			TransactionInvokerUtil.invoke(
+				_transactionConfig,
+				() -> {
+					_exportImportLocalService.importLayouts(
+						exportImportConfiguration, file);
+
+					Assert.assertNull(_bodies.poll(1, TimeUnit.SECONDS));
+
+					return null;
+				});
+
+			_assertPurge("lfr-p" + layout.getPlid());
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testLayoutModelListenerWithLocalStaging() throws Exception {
+		GroupTestUtil.enableLocalStaging(_group);
+
+		_group = _groupLocalService.getGroup(_group.getGroupId());
+
+		Group stagingGroup = _group.getStagingGroup();
+
+		Layout stagingLayout = LayoutTestUtil.addTypePortletLayout(
+			stagingGroup);
+
+		LayoutTestUtil.addPortletToLayout(
+			stagingLayout, JournalContentPortletKeys.JOURNAL_CONTENT);
+
+		stagingLayout = _layoutLocalService.getLayout(stagingLayout.getPlid());
+
+		StagingUtil.publishLayouts(
+			TestPropsValues.getUserId(), stagingGroup.getGroupId(),
+			_group.getGroupId(), false,
+			ExportImportConfigurationParameterMapFactoryUtil.
+				buildFullPublishParameterMap());
+
+		Layout liveLayout = _layoutLocalService.getLayoutByUuidAndGroupId(
+			stagingLayout.getUuid(), _group.getGroupId(), false);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			stagingLayout.setTitle(RandomTestUtil.randomString());
+
+			stagingLayout = _layoutLocalService.updateLayout(stagingLayout);
+
+			LayoutTestUtil.addTypePortletLayout(stagingGroup);
+
+			_assertNoPurge();
+
+			ServiceRegistration<?> serviceRegistration = _registerModelListener(
+				liveLayout.getPlid());
+
+			try {
+				StagingUtil.publishLayouts(
+					TestPropsValues.getUserId(), stagingGroup.getGroupId(),
+					_group.getGroupId(), false,
+					new long[] {stagingLayout.getLayoutId()},
+					ExportImportConfigurationParameterMapFactoryUtil.
+						buildFullPublishParameterMap());
+			}
+			finally {
+				serviceRegistration.unregister();
+			}
+
+			Layout failedLiveLayout = _layoutLocalService.getLayout(
+				liveLayout.getPlid());
+
+			Assert.assertEquals(
+				liveLayout.getTitle(), failedLiveLayout.getTitle());
+
+			_assertNoPurge();
+
+			StagingUtil.publishLayouts(
+				TestPropsValues.getUserId(), stagingGroup.getGroupId(),
+				_group.getGroupId(), false,
+				new long[] {stagingLayout.getLayoutId()},
+				ExportImportConfigurationParameterMapFactoryUtil.
+					buildFullPublishParameterMap());
+
+			_assertPurge("lfr-p" + liveLayout.getPlid());
 		}
 	}
 
@@ -432,6 +649,69 @@ public class CDNModelListenerTest {
 		}
 	}
 
+	private ObjectEntry _addLaunchEntryObjectEntry(
+			String baseVersionKey, String className, long classPK)
+		throws Exception {
+
+		ObjectEntry objectEntry = _addObjectEntry(
+			"LaunchEntry",
+			HashMapBuilder.<String, Serializable>put(
+				"baseVersionKey", baseVersionKey
+			).put(
+				"className", className
+			).put(
+				"classPK", classPK
+			).put(
+				"r_launchSetToLaunchEntries_c_launchSetId",
+				_launchSetObjectEntry.getObjectEntryId()
+			).build());
+
+		return _objectEntryLocalService.getObjectEntry(
+			objectEntry.getObjectEntryId());
+	}
+
+	private void _addLaunchSetObjectEntry(Layout layout) throws Exception {
+		_launchSetObjectEntry = _addObjectEntry(
+			"LaunchSet",
+			HashMapBuilder.<String, Serializable>put(
+				"name", RandomTestUtil.randomString()
+			).build());
+
+		ObjectEntry launchEntryObjectEntry = _addLaunchEntryObjectEntry(
+			String.valueOf(layout.getPlid()), Layout.class.getName(),
+			layout.getPlid());
+
+		Layout launchDraftLayout = _layoutLocalService.getLayout(
+			MapUtil.getLong(launchEntryObjectEntry.getValues(), "draftId"));
+
+		ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+			StringPool.BLANK, StringPool.BLANK, StringPool.BLANK, null, null,
+			"<div>" + RandomTestUtil.randomString() + "</div>",
+			StringPool.BLANK, launchDraftLayout, StringPool.BLANK,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				launchDraftLayout.getPlid()),
+			FragmentConstants.TYPE_COMPONENT);
+	}
+
+	private ObjectEntry _addObjectEntry(
+			String objectDefinitionName, Map<String, Serializable> values)
+		throws Exception {
+
+		ObjectDefinition objectDefinition =
+			_objectDefinitionLocalService.getObjectDefinition(
+				TestPropsValues.getCompanyId(), objectDefinitionName);
+
+		ServiceContext serviceContext = (ServiceContext)_serviceContext.clone();
+
+		serviceContext.setWorkflowAction(WorkflowConstants.ACTION_SAVE_DRAFT);
+
+		return _objectEntryLocalService.addObjectEntry(
+			0, TestPropsValues.getUserId(),
+			objectDefinition.getObjectDefinitionId(), 0,
+			LocaleUtil.toLanguageId(LocaleUtil.getSiteDefault()), values,
+			serviceContext);
+	}
+
 	private void _assertNoPurge() throws Exception {
 		Assert.assertNull(_bodies.poll(2, TimeUnit.SECONDS));
 	}
@@ -479,6 +759,29 @@ public class CDNModelListenerTest {
 			RandomTestUtil.randomString());
 	}
 
+	private ServiceRegistration<?> _registerModelListener(long plid) {
+		Bundle bundle = FrameworkUtil.getBundle(CDNModelListenerTest.class);
+
+		BundleContext bundleContext = bundle.getBundleContext();
+
+		return bundleContext.registerService(
+			ModelListener.class,
+			new BaseModelListener<PortletPreferences>() {
+
+				@Override
+				public void onBeforeUpdate(
+					PortletPreferences originalPortletPreferences,
+					PortletPreferences portletPreferences) {
+
+					if (portletPreferences.getPlid() == plid) {
+						throw new ModelListenerException();
+					}
+				}
+
+			},
+			null);
+	}
+
 	private void _updateVirtualHosts(
 			Group group, String hostname, String languageId,
 			boolean privateLayout)
@@ -504,18 +807,38 @@ public class CDNModelListenerTest {
 	private CounterLocalService _counterLocalService;
 
 	@Inject
+	private ExportImportConfigurationLocalService
+		_exportImportConfigurationLocalService;
+
+	@Inject
+	private ExportImportLocalService _exportImportLocalService;
+
+	@Inject
 	private FragmentEntryLocalService _fragmentEntryLocalService;
 
 	@DeleteAfterTestRun
 	private Group _group;
 
+	@Inject
+	private GroupLocalService _groupLocalService;
+
 	private HttpServer _httpServer;
+	private ObjectEntry _launchSetObjectEntry;
+
+	@Inject
+	private LaunchSetPublisher _launchSetPublisher;
 
 	@Inject
 	private LayoutLocalService _layoutLocalService;
 
 	@Inject
 	private LayoutSetLocalService _layoutSetLocalService;
+
+	@Inject
+	private ObjectDefinitionLocalService _objectDefinitionLocalService;
+
+	@Inject
+	private ObjectEntryLocalService _objectEntryLocalService;
 
 	@DeleteAfterTestRun
 	private Group _otherGroup;
