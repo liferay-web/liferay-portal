@@ -36,6 +36,12 @@
 					"const": "com.liferay.account.configuration.AccountEntryEmailConfiguration",
 					"title": "Account Email"
 				},
+				"signedInMarkerEnabled": {
+					"default": true,
+					"description": "Set the LFR_SESSION_LOGIN cookie for signed in users, so the CDN can send their requests to the portal instead of serving the cached guest pages.",
+					"title": "Signed In Marker Enabled",
+					"type": "boolean"
+				},
 				"softPurge": {
 					"default": true,
 					"description": "Mark purged content as stale instead of removing it, where the CDN supports it. The CDN stale window must be short, or the old content stays visible after the purge.",
