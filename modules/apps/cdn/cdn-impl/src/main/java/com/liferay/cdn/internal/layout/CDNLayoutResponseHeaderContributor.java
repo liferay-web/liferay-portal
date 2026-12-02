@@ -170,7 +170,7 @@ public class CDNLayoutResponseHeaderContributor
 
 		int segmentsExperiencesCount =
 			_segmentsExperienceLocalService.getSegmentsExperiencesCount(
-				layout.getGroupId(), layout.getPlid());
+				layout.getGroupId(), layout.getPlid(), true);
 
 		if (segmentsExperiencesCount > 1) {
 			return true;
