@@ -6,7 +6,12 @@
 package com.liferay.cdn.internal.model.listener.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.asset.kernel.model.AssetEntry;
+import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
+import com.liferay.asset.list.model.AssetListEntry;
+import com.liferay.asset.list.service.AssetListEntryLocalService;
 import com.liferay.counter.kernel.service.CounterLocalService;
+import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationSettingsMapFactoryUtil;
 import com.liferay.exportimport.kernel.configuration.constants.ExportImportConfigurationConstants;
@@ -74,6 +79,7 @@ import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
+import com.liferay.segments.constants.SegmentsEntryConstants;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
 import com.liferay.site.navigation.constants.SiteNavigationConstants;
 import com.liferay.site.navigation.model.SiteNavigationMenu;
@@ -160,6 +166,48 @@ public class CDNModelListenerTest {
 		}
 
 		ServiceContextThreadLocal.popServiceContext();
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115752")
+	public void testAssetListEntryModelListener() throws Exception {
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			long dlFileEntryClassNameId = _portal.getClassNameId(
+				DLFileEntry.class);
+
+			AssetListEntry assetListEntry =
+				_assetListEntryLocalService.addAssetListEntry(
+					null, TestPropsValues.getUserId(), _group.getGroupId(),
+					RandomTestUtil.randomString(),
+					AssetListEntryTypeConstants.TYPE_DYNAMIC,
+					"anyAssetType=" + dlFileEntryClassNameId, _serviceContext);
+
+			_assertNoPurge();
+
+			_assetListEntryLocalService.updateAssetListEntryTypeSettings(
+				assetListEntry.getAssetListEntryId(),
+				SegmentsEntryConstants.ID_DEFAULT, "anyAssetType=true");
+
+			String assetEntryCollectionCacheTag = StringBundler.concat(
+				"lfr-l", _group.getGroupId(), "-",
+				_portal.getClassNameId(AssetEntry.class));
+			String overflowCacheTag = "lfr-x" + _group.getGroupId();
+
+			_assertPurge(
+				assetEntryCollectionCacheTag,
+				StringBundler.concat(
+					"lfr-l", _group.getGroupId(), "-", dlFileEntryClassNameId),
+				overflowCacheTag);
+
+			_assetListEntryLocalService.deleteAssetListEntry(
+				assetListEntry.getAssetListEntryId());
+
+			_assertPurge(assetEntryCollectionCacheTag, overflowCacheTag);
+		}
 	}
 
 	@FeatureFlag("LPD-107638")
@@ -855,6 +903,9 @@ public class CDNModelListenerTest {
 	private static final TransactionConfig _transactionConfig =
 		TransactionConfig.Factory.create(
 			Propagation.REQUIRED, new Class<?>[] {Exception.class});
+
+	@Inject
+	private AssetListEntryLocalService _assetListEntryLocalService;
 
 	private final BlockingQueue<String> _bodies = new LinkedBlockingQueue<>();
 
