@@ -735,6 +735,13 @@ public class CDNLayoutResponseHeaderContributor
 				AssetRendererFactoryRegistryUtil.getClassNameIds(
 					layout.getCompanyId(), true));
 		}
+		else if (StringUtil.startsWith(
+					itemType,
+					ObjectDefinitionConstants.
+						CLASS_NAME_PREFIX_CUSTOM_OBJECT_DEFINITION)) {
+
+			groupIds.add(0L);
+		}
 
 		_addCollections(classNameIds, classNameIdsMap, groupIds);
 
