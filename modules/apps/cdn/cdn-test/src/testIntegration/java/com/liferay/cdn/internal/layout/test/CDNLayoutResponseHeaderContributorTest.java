@@ -7,8 +7,10 @@ package com.liferay.cdn.internal.layout.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.test.util.CompanyConfigurationTemporarySwapper;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
@@ -26,13 +28,20 @@ import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
+import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.segments.model.SegmentsExperience;
+import com.liferay.segments.service.SegmentsExperienceLocalService;
+import com.liferay.segments.test.util.SegmentsTestUtil;
 
 import java.io.InputStream;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.Assert;
@@ -89,6 +98,57 @@ public class CDNLayoutResponseHeaderContributorTest {
 					"lfr-p" + layout.getPlid()),
 				_getCacheTags(layout, false));
 			Assert.assertNull(_getCacheTags(layout, true));
+
+			Map<String, List<String>> headerFields = _getHeaderFields(
+				null, layout, false);
+
+			Assert.assertEquals(
+				Collections.singletonList(_CDN_CACHE_CONTROL_HEADER_VALUE),
+				headerFields.get("CDN-Cache-Control"));
+
+			String cookie = _getCookie(headerFields);
+
+			headerFields = _getHeaderFields(cookie, layout, false);
+
+			Assert.assertEquals(
+				Collections.singletonList(_CDN_CACHE_CONTROL_HEADER_VALUE),
+				headerFields.get("CDN-Cache-Control"));
+			Assert.assertNull(headerFields.get("Set-Cookie"));
+
+			headerFields = _getHeaderFields(cookie, layout, true);
+
+			Assert.assertNull(headerFields.get("CDN-Cache-Control"));
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118071")
+	public void testContributeWhenCDNIsDisabled() throws Exception {
+		Layout layout = LayoutTestUtil.addTypeContentPublishedLayout(
+			_group, RandomTestUtil.randomString(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					new CompanyConfigurationTemporarySwapper(
+						TestPropsValues.getCompanyId(),
+						"com.liferay.cdn.configuration.CDNConfiguration",
+						HashMapDictionaryBuilder.<String, Object>put(
+							"cacheControlMaxAge", _CACHE_CONTROL_MAX_AGE
+						).put(
+							"emitCacheTags", true
+						).put(
+							"enabled", false
+						).put(
+							"providerKey", "custom"
+						).build())) {
+
+			Map<String, List<String>> headerFields = _getHeaderFields(
+				null, layout, false);
+
+			Assert.assertNull(headerFields.get("Cache-Tag"));
+			Assert.assertNull(headerFields.get("CDN-Cache-Control"));
 		}
 	}
 
@@ -106,10 +166,98 @@ public class CDNLayoutResponseHeaderContributorTest {
 						TestPropsValues.getCompanyId())) {
 
 			Assert.assertNull(_getCacheTags(layout, false));
+
+			Map<String, List<String>> headerFields = _getHeaderFields(
+				null, layout, false);
+
+			Assert.assertNull(headerFields.get("CDN-Cache-Control"));
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118071")
+	public void testContributeWithSegmentsExperiences() throws Exception {
+		Layout layout = LayoutTestUtil.addTypeContentPublishedLayout(
+			_group, RandomTestUtil.randomString(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					_getCompanyConfigurationTemporarySwapper(
+						TestPropsValues.getCompanyId())) {
+
+			Map<String, List<String>> headerFields = _getHeaderFields(
+				null, layout, false);
+
+			Assert.assertNotNull(headerFields.get("CDN-Cache-Control"));
+
+			SegmentsExperience segmentsExperience =
+				SegmentsTestUtil.addSegmentsExperience(
+					_group.getGroupId(), layout.getPlid());
+
+			headerFields = _getHeaderFields(null, layout, false);
+
+			Assert.assertNotNull(headerFields.get("Cache-Tag"));
+			Assert.assertNull(headerFields.get("CDN-Cache-Control"));
+
+			_segmentsExperienceLocalService.deleteSegmentsExperience(
+				segmentsExperience);
+
+			headerFields = _getHeaderFields(null, layout, false);
+
+			Assert.assertNotNull(headerFields.get("CDN-Cache-Control"));
 		}
 	}
 
 	private Set<String> _getCacheTags(Layout layout, boolean signedIn)
+		throws Exception {
+
+		Map<String, List<String>> headerFields = _getHeaderFields(
+			null, layout, signedIn);
+
+		List<String> cacheTagHeaderValues = headerFields.get("Cache-Tag");
+
+		if (cacheTagHeaderValues == null) {
+			return null;
+		}
+
+		return SetUtil.fromArray(StringUtil.split(cacheTagHeaderValues.get(0)));
+	}
+
+	private CompanyConfigurationTemporarySwapper
+			_getCompanyConfigurationTemporarySwapper(long companyId)
+		throws Exception {
+
+		return new CompanyConfigurationTemporarySwapper(
+			companyId, "com.liferay.cdn.configuration.CDNConfiguration",
+			HashMapDictionaryBuilder.<String, Object>put(
+				"cacheControlMaxAge", _CACHE_CONTROL_MAX_AGE
+			).put(
+				"cacheControlStaleIfError", _CACHE_CONTROL_STALE_IF_ERROR
+			).put(
+				"cacheControlStaleWhileRevalidate",
+				_CACHE_CONTROL_STALE_WHILE_REVALIDATE
+			).put(
+				"emitCacheTags", true
+			).put(
+				"enabled", true
+			).put(
+				"providerKey", "custom"
+			).build());
+	}
+
+	private String _getCookie(Map<String, List<String>> headerFields) {
+		return StringUtil.merge(
+			TransformUtil.transform(
+				headerFields.get("Set-Cookie"),
+				setCookieHeaderValue -> StringUtil.extractFirst(
+					setCookieHeaderValue, StringPool.SEMICOLON)),
+			"; ");
+	}
+
+	private Map<String, List<String>> _getHeaderFields(
+			String cookie, Layout layout, boolean signedIn)
 		throws Exception {
 
 		URL url = new URL(
@@ -119,6 +267,10 @@ public class CDNLayoutResponseHeaderContributorTest {
 
 		HttpURLConnection httpURLConnection =
 			(HttpURLConnection)url.openConnection();
+
+		if (cookie != null) {
+			httpURLConnection.setRequestProperty("Cookie", cookie);
+		}
 
 		if (signedIn) {
 			httpURLConnection.setRequestProperty(
@@ -132,36 +284,32 @@ public class CDNLayoutResponseHeaderContributorTest {
 
 			StreamUtil.toByteArray(inputStream);
 
-			String cacheTagHeaderValue = httpURLConnection.getHeaderField(
-				"Cache-Tag");
-
-			if (cacheTagHeaderValue == null) {
-				return null;
-			}
-
-			return SetUtil.fromArray(StringUtil.split(cacheTagHeaderValue));
+			return httpURLConnection.getHeaderFields();
 		}
 		finally {
 			httpURLConnection.disconnect();
 		}
 	}
 
-	private CompanyConfigurationTemporarySwapper
-			_getCompanyConfigurationTemporarySwapper(long companyId)
-		throws Exception {
+	private static final int _CACHE_CONTROL_MAX_AGE =
+		RandomTestUtil.randomInt();
 
-		return new CompanyConfigurationTemporarySwapper(
-			companyId, "com.liferay.cdn.configuration.CDNConfiguration",
-			HashMapDictionaryBuilder.<String, Object>put(
-				"emitCacheTags", true
-			).put(
-				"enabled", true
-			).put(
-				"providerKey", "custom"
-			).build());
-	}
+	private static final int _CACHE_CONTROL_STALE_IF_ERROR =
+		RandomTestUtil.randomInt();
+
+	private static final int _CACHE_CONTROL_STALE_WHILE_REVALIDATE =
+		RandomTestUtil.randomInt();
+
+	private static final String _CDN_CACHE_CONTROL_HEADER_VALUE =
+		StringBundler.concat(
+			"max-age=", _CACHE_CONTROL_MAX_AGE, ", stale-while-revalidate=",
+			_CACHE_CONTROL_STALE_WHILE_REVALIDATE, ", stale-if-error=",
+			_CACHE_CONTROL_STALE_IF_ERROR);
 
 	@DeleteAfterTestRun
 	private Group _group;
+
+	@Inject
+	private SegmentsExperienceLocalService _segmentsExperienceLocalService;
 
 }
