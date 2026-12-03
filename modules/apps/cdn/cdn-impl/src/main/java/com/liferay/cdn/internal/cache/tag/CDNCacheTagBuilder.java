@@ -9,6 +9,7 @@ import com.liferay.cdn.info.item.provider.InfoItemCDNCacheTagProvider;
 import com.liferay.info.item.InfoItemServiceRegistry;
 import com.liferay.info.search.InfoSearchClassMapperRegistry;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.util.HashMapBuilder;
@@ -42,6 +43,17 @@ public class CDNCacheTagBuilder {
 		_cacheTags.add(cacheTag);
 	}
 
+	public void addCollection(long classNameId, long groupId) {
+		_cacheTags.add(
+			StringBundler.concat(
+				_namespace, "collection", groupId, StringPool.DASH,
+				classNameId));
+	}
+
+	public void addOverflow(long groupId) {
+		_cacheTags.add(StringBundler.concat(_namespace, "overflow", groupId));
+	}
+
 	public Set<String> build() {
 		return _cacheTags;
 	}
@@ -54,15 +66,31 @@ public class CDNCacheTagBuilder {
 		}
 
 		InfoItemCDNCacheTagProvider<?> infoItemCDNCacheTagProvider =
-			_infoItemServiceRegistry.getFirstInfoItemService(
-				InfoItemCDNCacheTagProvider.class,
-				_infoSearchClassMapperRegistry.getClassName(className));
+			_getInfoItemCDNCacheTagProvider(className);
 
 		if (infoItemCDNCacheTagProvider == null) {
 			return null;
 		}
 
 		return infoItemCDNCacheTagProvider.get(classPK, _namespace);
+	}
+
+	public boolean hasPrefix(String className) {
+		if (_fixedPrefixes.containsKey(className) ||
+			(_getInfoItemCDNCacheTagProvider(className) != null)) {
+
+			return true;
+		}
+
+		return false;
+	}
+
+	private InfoItemCDNCacheTagProvider<?> _getInfoItemCDNCacheTagProvider(
+		String className) {
+
+		return _infoItemServiceRegistry.getFirstInfoItemService(
+			InfoItemCDNCacheTagProvider.class,
+			_infoSearchClassMapperRegistry.getClassName(className));
 	}
 
 	private static final Map<String, String> _fixedPrefixes =

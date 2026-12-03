@@ -8,6 +8,7 @@ package com.liferay.cdn.internal.cache.tag;
 import com.liferay.cdn.info.item.provider.InfoItemCDNCacheTagProvider;
 import com.liferay.info.item.InfoItemServiceRegistry;
 import com.liferay.info.search.InfoSearchClassMapperRegistry;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
@@ -34,6 +35,44 @@ public class CDNCacheTagBuilderTest {
 	@Rule
 	public static final LiferayUnitTestRule liferayUnitTestRule =
 		LiferayUnitTestRule.INSTANCE;
+
+	@Test
+	@TestInfo("LPD-115752")
+	public void testAddCollection() {
+		String namespace = RandomTestUtil.randomString();
+
+		CDNCacheTagBuilder cdnCacheTagBuilder = new CDNCacheTagBuilder(_infoItemServiceRegistry, _mockInfoSearchClassMapperRegistry(), namespace);
+
+		long classNameId = RandomTestUtil.randomLong();
+		long groupId = RandomTestUtil.randomLong();
+
+		cdnCacheTagBuilder.addCollection(classNameId, groupId);
+		cdnCacheTagBuilder.addCollection(classNameId, groupId);
+
+		Assert.assertEquals(
+			Arrays.asList(
+				StringBundler.concat(
+					namespace, "collection", groupId, "-",
+					classNameId)),
+			new ArrayList<>(cdnCacheTagBuilder.build()));
+	}
+
+	@Test
+	@TestInfo("LPD-115752")
+	public void testAddOverflow() {
+		String namespace = RandomTestUtil.randomString();
+
+		CDNCacheTagBuilder cdnCacheTagBuilder = new CDNCacheTagBuilder(_infoItemServiceRegistry, _mockInfoSearchClassMapperRegistry(), namespace);
+
+		long groupId = RandomTestUtil.randomLong();
+
+		cdnCacheTagBuilder.addOverflow(groupId);
+		cdnCacheTagBuilder.addOverflow(groupId);
+
+		Assert.assertEquals(
+			Arrays.asList(namespace + "overflow" + groupId),
+			new ArrayList<>(cdnCacheTagBuilder.build()));
+	}
 
 	@Test
 	@TestInfo("LPD-118828")
@@ -94,6 +133,29 @@ public class CDNCacheTagBuilderTest {
 		Assert.assertNull(
 			cdnCacheTagBuilder.get(
 				RandomTestUtil.randomString(), RandomTestUtil.randomLong()));
+	}
+
+	@Test
+	@TestInfo("LPD-115752")
+	public void testHasCacheTagPrefix() {
+		String className = RandomTestUtil.randomString();
+
+		Mockito.when(
+			_infoItemServiceRegistry.getFirstInfoItemService(
+				InfoItemCDNCacheTagProvider.class, className)
+		).thenReturn(
+			_infoItemCDNCacheTagProvider
+		);
+
+		CDNCacheTagBuilder cdnCacheTagBuilder = new CDNCacheTagBuilder(_infoItemServiceRegistry, _mockInfoSearchClassMapperRegistry(), RandomTestUtil.randomString());
+
+		Assert.assertTrue(
+			cdnCacheTagBuilder.hasPrefix(Company.class.getName()));
+		Assert.assertTrue(
+			cdnCacheTagBuilder.hasPrefix(Group.class.getName()));
+		Assert.assertTrue(cdnCacheTagBuilder.hasPrefix(className));
+		Assert.assertFalse(
+			cdnCacheTagBuilder.hasPrefix(User.class.getName()));
 	}
 
 	private InfoSearchClassMapperRegistry _mockInfoSearchClassMapperRegistry() {
