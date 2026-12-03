@@ -5,6 +5,7 @@
 
 package com.liferay.cdn.internal.cache.tag;
 
+import com.liferay.blogs.model.BlogsEntry;
 import com.liferay.cdn.info.item.provider.InfoItemCDNCacheTagProvider;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.info.item.InfoItemServiceRegistry;
@@ -90,6 +91,8 @@ public class CDNCacheTagBuilderTestUtil {
 
 	private static final Map<String, String> _cacheTagPrefixes =
 		HashMapBuilder.put(
+			BlogsEntry.class.getName(), "blogs-entry"
+		).put(
 			FileEntry.class.getName(), "file-entry"
 		).put(
 			JournalArticle.class.getName(), "journal-article"
