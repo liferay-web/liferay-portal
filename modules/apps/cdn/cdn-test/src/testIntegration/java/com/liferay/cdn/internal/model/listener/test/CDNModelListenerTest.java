@@ -15,6 +15,10 @@ import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
 import com.liferay.counter.kernel.service.CounterLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
+import com.liferay.document.library.kernel.model.DLFolderConstants;
+import com.liferay.document.library.kernel.model.DLVersionNumberIncrease;
+import com.liferay.document.library.kernel.service.DLAppLocalService;
+import com.liferay.document.library.kernel.service.DLTrashLocalService;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationSettingsMapFactoryUtil;
 import com.liferay.exportimport.kernel.configuration.constants.ExportImportConfigurationConstants;
@@ -56,6 +60,7 @@ import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.ModelListener;
 import com.liferay.portal.kernel.model.PortletPreferences;
 import com.liferay.portal.kernel.model.VirtualHost;
+import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.LayoutLocalService;
 import com.liferay.portal.kernel.service.LayoutSetLocalService;
@@ -72,6 +77,7 @@ import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -264,6 +270,47 @@ public class CDNModelListenerTest {
 				assetListEntry.getAssetListEntryId());
 
 			_assertPurge(assetEntryCollectionCacheTag, overflowCacheTag);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testDLFileEntryModelListener() throws Exception {
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			FileEntry fileEntry = _dlAppLocalService.addFileEntry(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+				RandomTestUtil.randomString() + ".txt", ContentTypes.TEXT_PLAIN,
+				RandomTestUtil.randomBytes(), null, null, null,
+				_serviceContext);
+
+			String[] cacheTags = _getDLFileEntryCacheTags(fileEntry);
+
+			_assertPurge(cacheTags);
+
+			_dlAppLocalService.updateFileEntry(
+				TestPropsValues.getUserId(), fileEntry.getFileEntryId(),
+				fileEntry.getFileName(), ContentTypes.TEXT_PLAIN,
+				fileEntry.getTitle(), fileEntry.getTitle(), StringPool.BLANK,
+				StringPool.BLANK, DLVersionNumberIncrease.MAJOR,
+				RandomTestUtil.randomBytes(), null, null, null,
+				_serviceContext);
+
+			_assertPurge(cacheTags);
+
+			_dlTrashLocalService.moveFileEntryToTrash(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				fileEntry.getFileEntryId());
+
+			_assertPurge(cacheTags);
+
+			_dlAppLocalService.deleteFileEntry(fileEntry.getFileEntryId());
+
+			_assertPurge(cacheTags);
 		}
 	}
 
@@ -974,6 +1021,19 @@ public class CDNModelListenerTest {
 			).build());
 	}
 
+	private String[] _getDLFileEntryCacheTags(FileEntry fileEntry) {
+		return new String[] {
+			"lfr-d" + fileEntry.getFileEntryId(),
+			StringBundler.concat(
+				"lfr-l", _group.getGroupId(), "-",
+				_portal.getClassNameId(DLFileEntry.class)),
+			StringBundler.concat(
+				"lfr-l", _group.getGroupId(), "-",
+				_portal.getClassNameId(FileEntry.class)),
+			"lfr-x" + _group.getGroupId()
+		};
+	}
+
 	private String _getSettings() {
 		return StringBundler.concat(
 			RandomTestUtil.randomString(), StringPool.EQUAL,
@@ -1033,6 +1093,12 @@ public class CDNModelListenerTest {
 
 	@Inject
 	private CounterLocalService _counterLocalService;
+
+	@Inject
+	private DLAppLocalService _dlAppLocalService;
+
+	@Inject
+	private DLTrashLocalService _dlTrashLocalService;
 
 	@Inject
 	private ExportImportConfigurationLocalService
