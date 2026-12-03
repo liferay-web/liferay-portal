@@ -29,8 +29,12 @@ import com.liferay.fragment.service.FragmentEntryLocalService;
 import com.liferay.friendly.url.model.FriendlyURLEntry;
 import com.liferay.friendly.url.model.FriendlyURLEntryLocalization;
 import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
+import com.liferay.journal.constants.JournalArticleConstants;
 import com.liferay.journal.constants.JournalContentPortletKeys;
+import com.liferay.journal.constants.JournalFolderConstants;
 import com.liferay.journal.model.JournalArticle;
+import com.liferay.journal.service.JournalArticleLocalService;
+import com.liferay.journal.test.util.JournalTestUtil;
 import com.liferay.launch.set.publisher.LaunchSetPublisher;
 import com.liferay.layout.page.template.constants.LayoutPageTemplateEntryTypeConstants;
 import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
@@ -72,6 +76,7 @@ import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -79,6 +84,7 @@ import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.TimeZoneUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
@@ -102,6 +108,7 @@ import java.io.Serializable;
 
 import java.net.InetSocketAddress;
 
+import java.util.Date;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
@@ -383,6 +390,172 @@ public class CDNModelListenerTest {
 				_serviceContext);
 
 			_assertNoPurge();
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testJournalArticleModelListener() throws Exception {
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			JournalArticle journalArticle = JournalTestUtil.addArticle(
+				_group.getGroupId(),
+				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+				JournalArticleConstants.CLASS_NAME_ID_DEFAULT,
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), LocaleUtil.getSiteDefault(),
+				true, false, _serviceContext);
+
+			_assertNoPurge();
+
+			String[] cacheTags = _getJournalArticleCacheTags(journalArticle);
+
+			journalArticle = JournalTestUtil.updateArticle(
+				journalArticle, RandomTestUtil.randomString(),
+				journalArticle.getContent(), true, true, _serviceContext);
+
+			_assertPurge(cacheTags);
+
+			JournalTestUtil.updateArticle(
+				journalArticle,
+				journalArticle.getTitle(LocaleUtil.getSiteDefault()),
+				journalArticle.getContent(), true, false, _serviceContext);
+
+			_assertNoPurge();
+
+			_journalArticleLocalService.expireArticle(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				journalArticle.getArticleId(), journalArticle.getVersion(),
+				null, _serviceContext);
+
+			_assertPurge(cacheTags);
+
+			journalArticle = JournalTestUtil.addArticle(
+				_group.getGroupId(),
+				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+			cacheTags = _getJournalArticleCacheTags(journalArticle);
+
+			_assertPurge(cacheTags);
+
+			journalArticle = _journalArticleLocalService.moveArticleToTrash(
+				TestPropsValues.getUserId(), journalArticle);
+
+			_assertPurge(cacheTags);
+
+			journalArticle =
+				_journalArticleLocalService.restoreArticleFromTrash(
+					TestPropsValues.getUserId(), journalArticle);
+
+			_assertPurge(cacheTags);
+
+			_journalArticleLocalService.deleteArticle(
+				journalArticle.getGroupId(), journalArticle.getArticleId(),
+				_serviceContext);
+
+			_assertPurge(cacheTags);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-118074")
+	public void testJournalArticleModelListenerWithCheckArticles()
+		throws Exception {
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			JournalArticle journalArticle1 = _addScheduledJournalArticle();
+			JournalArticle journalArticle2 = _addScheduledJournalArticle();
+
+			_journalArticleLocalService.checkArticles(_group.getCompanyId());
+
+			_assertNoPurge();
+
+			_assertStatus(journalArticle1, WorkflowConstants.STATUS_SCHEDULED);
+			_assertStatus(journalArticle2, WorkflowConstants.STATUS_SCHEDULED);
+
+			_updateDisplayDate(journalArticle1);
+			_updateDisplayDate(journalArticle2);
+
+			_assertNoPurge();
+
+			_journalArticleLocalService.checkArticles(_group.getCompanyId());
+
+			_assertPurge(
+				"lfr-wc" + journalArticle1.getResourcePrimKey(),
+				"lfr-wc" + journalArticle2.getResourcePrimKey(),
+				StringBundler.concat(
+					"lfr-l", _group.getGroupId(), "-",
+					_portal.getClassNameId(JournalArticle.class)),
+				"lfr-x" + _group.getGroupId());
+
+			_assertStatus(journalArticle1, WorkflowConstants.STATUS_APPROVED);
+			_assertStatus(journalArticle2, WorkflowConstants.STATUS_APPROVED);
+
+			JournalArticle journalArticle3 = JournalTestUtil.addArticle(
+				_group.getGroupId(),
+				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+			String[] cacheTags = _getJournalArticleCacheTags(journalArticle3);
+
+			_assertPurge(cacheTags);
+
+			journalArticle3.setExpirationDate(
+				new Date(System.currentTimeMillis() - Time.HOUR));
+
+			journalArticle3 = _journalArticleLocalService.updateJournalArticle(
+				journalArticle3);
+
+			_assertPurge(cacheTags);
+
+			_journalArticleLocalService.checkArticles(_group.getCompanyId());
+
+			_assertPurge(cacheTags);
+
+			_assertStatus(journalArticle3, WorkflowConstants.STATUS_EXPIRED);
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115753")
+	public void testJournalArticleModelListenerWithLaunchSetPublish()
+		throws Throwable {
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			JournalArticle launchDraftJournalArticle = _addLaunchSetObjectEntry(
+				journalArticle);
+
+			_assertNoPurge();
+
+			TransactionInvokerUtil.invoke(
+				_transactionConfig,
+				() -> {
+					_launchSetPublisher.publish(
+						_launchSetObjectEntry.getObjectEntryId());
+
+					Assert.assertNull(_bodies.poll(1, TimeUnit.SECONDS));
+
+					return null;
+				});
+
+			_assertPurge(
+				ArrayUtil.append(
+					_getJournalArticleCacheTags(journalArticle),
+					"lfr-wc" + launchDraftJournalArticle.getResourcePrimKey()));
 		}
 	}
 
@@ -880,6 +1053,33 @@ public class CDNModelListenerTest {
 			objectEntry.getObjectEntryId());
 	}
 
+	private JournalArticle _addLaunchSetObjectEntry(
+			JournalArticle journalArticle)
+		throws Exception {
+
+		_launchSetObjectEntry = _addObjectEntry(
+			"LaunchSet",
+			HashMapBuilder.<String, Serializable>put(
+				"name", RandomTestUtil.randomString()
+			).build());
+
+		ObjectEntry launchEntryObjectEntry = _addLaunchEntryObjectEntry(
+			String.valueOf(journalArticle.getVersion()),
+			JournalArticle.class.getName(),
+			journalArticle.getResourcePrimKey());
+
+		JournalArticle launchDraftJournalArticle =
+			_journalArticleLocalService.getLatestArticle(
+				MapUtil.getLong(launchEntryObjectEntry.getValues(), "draftId"),
+				WorkflowConstants.STATUS_ANY, false);
+
+		return JournalTestUtil.updateArticle(
+			launchDraftJournalArticle,
+			launchDraftJournalArticle.getTitle(LocaleUtil.getSiteDefault()),
+			launchDraftJournalArticle.getContent(), true, false,
+			_serviceContext);
+	}
+
 	private void _addLaunchSetObjectEntry(Layout layout) throws Exception {
 		_launchSetObjectEntry = _addObjectEntry(
 			"LaunchSet",
@@ -933,6 +1133,19 @@ public class CDNModelListenerTest {
 			serviceContext);
 	}
 
+	private JournalArticle _addScheduledJournalArticle() throws Exception {
+		return JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			JournalArticleConstants.CLASS_NAME_ID_DEFAULT, StringPool.BLANK,
+			true, RandomTestUtil.randomLocaleStringMap(),
+			RandomTestUtil.randomLocaleStringMap(),
+			RandomTestUtil.randomLocaleStringMap(), null,
+			LocaleUtil.getSiteDefault(),
+			new Date(System.currentTimeMillis() + Time.DAY), null, true, true,
+			_serviceContext);
+	}
+
 	private void _assertNoPurge() throws Exception {
 		Assert.assertNull(_bodies.poll(2, TimeUnit.SECONDS));
 	}
@@ -950,6 +1163,15 @@ public class CDNModelListenerTest {
 				JSONUtil.toStringList(jsonObject.getJSONArray("tags"))));
 
 		_assertNoPurge();
+	}
+
+	private void _assertStatus(JournalArticle journalArticle, int status)
+		throws Exception {
+
+		journalArticle = _journalArticleLocalService.getArticle(
+			journalArticle.getId());
+
+		Assert.assertEquals(status, journalArticle.getStatus());
 	}
 
 	private CompanyConfigurationTemporarySwapper
@@ -972,6 +1194,18 @@ public class CDNModelListenerTest {
 			).put(
 				"providerKey", "custom"
 			).build());
+	}
+
+	private String[] _getJournalArticleCacheTags(
+		JournalArticle journalArticle) {
+
+		return new String[] {
+			"lfr-wc" + journalArticle.getResourcePrimKey(),
+			StringBundler.concat(
+				"lfr-l", _group.getGroupId(), "-",
+				_portal.getClassNameId(JournalArticle.class)),
+			"lfr-x" + _group.getGroupId()
+		};
 	}
 
 	private String _getSettings() {
@@ -1001,6 +1235,18 @@ public class CDNModelListenerTest {
 
 			},
 			null);
+	}
+
+	private void _updateDisplayDate(JournalArticle journalArticle)
+		throws Exception {
+
+		journalArticle = _journalArticleLocalService.getArticle(
+			journalArticle.getId());
+
+		journalArticle.setDisplayDate(
+			new Date(System.currentTimeMillis() - Time.HOUR));
+
+		_journalArticleLocalService.updateJournalArticle(journalArticle);
 	}
 
 	private void _updateVirtualHosts(
@@ -1054,6 +1300,10 @@ public class CDNModelListenerTest {
 	private GroupLocalService _groupLocalService;
 
 	private HttpServer _httpServer;
+
+	@Inject
+	private JournalArticleLocalService _journalArticleLocalService;
+
 	private ObjectEntry _launchSetObjectEntry;
 
 	@Inject
