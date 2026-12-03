@@ -6,6 +6,9 @@
 package com.liferay.cdn.internal.model.listener.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.asset.display.page.constants.AssetDisplayPageConstants;
+import com.liferay.asset.display.page.model.AssetDisplayPageEntry;
+import com.liferay.asset.display.page.service.AssetDisplayPageEntryLocalService;
 import com.liferay.asset.kernel.model.AssetEntry;
 import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
 import com.liferay.asset.list.model.AssetListEntry;
@@ -23,6 +26,9 @@ import com.liferay.exportimport.test.util.ExportImportTestUtil;
 import com.liferay.fragment.constants.FragmentConstants;
 import com.liferay.fragment.model.FragmentEntry;
 import com.liferay.fragment.service.FragmentEntryLocalService;
+import com.liferay.friendly.url.model.FriendlyURLEntry;
+import com.liferay.friendly.url.model.FriendlyURLEntryLocalization;
+import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
 import com.liferay.journal.constants.JournalContentPortletKeys;
 import com.liferay.journal.model.JournalArticle;
 import com.liferay.launch.set.publisher.LaunchSetPublisher;
@@ -171,6 +177,57 @@ public class CDNModelListenerTest {
 	@FeatureFlag("LPD-107638")
 	@Test
 	@TestInfo("LPD-115752")
+	public void testAssetDisplayPageEntryModelListener() throws Exception {
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			long classPK = RandomTestUtil.randomLong();
+
+			AssetDisplayPageEntry assetDisplayPageEntry =
+				_assetDisplayPageEntryLocalService.addAssetDisplayPageEntry(
+					TestPropsValues.getUserId(), _group.getGroupId(),
+					_portal.getClassNameId(JournalArticle.class), classPK,
+					RandomTestUtil.randomLong(),
+					AssetDisplayPageConstants.TYPE_SPECIFIC, _serviceContext);
+
+			String journalArticleCacheTag = "lfr-wc" + classPK;
+
+			String overflowCacheTag = "lfr-x" + _group.getGroupId();
+
+			_assertPurge(journalArticleCacheTag, overflowCacheTag);
+
+			_assetDisplayPageEntryLocalService.updateAssetDisplayPageEntry(
+				assetDisplayPageEntry.getAssetDisplayPageEntryId(),
+				assetDisplayPageEntry.getLayoutPageTemplateEntryId(),
+				AssetDisplayPageConstants.TYPE_SPECIFIC);
+
+			_assertNoPurge();
+
+			_assetDisplayPageEntryLocalService.updateAssetDisplayPageEntry(
+				assetDisplayPageEntry.getAssetDisplayPageEntryId(), 0,
+				AssetDisplayPageConstants.TYPE_DEFAULT);
+
+			_assertPurge(journalArticleCacheTag, overflowCacheTag);
+
+			_assetDisplayPageEntryLocalService.deleteAssetDisplayPageEntry(
+				assetDisplayPageEntry.getAssetDisplayPageEntryId());
+
+			_assertPurge(journalArticleCacheTag, overflowCacheTag);
+
+			_assetDisplayPageEntryLocalService.addAssetDisplayPageEntry(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				_portal.getClassNameId(StyleBookEntry.class),
+				RandomTestUtil.randomLong(), RandomTestUtil.randomLong(),
+				AssetDisplayPageConstants.TYPE_SPECIFIC, _serviceContext);
+
+			_assertNoPurge();
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115752")
 	public void testAssetListEntryModelListener() throws Exception {
 		try (CompanyConfigurationTemporarySwapper
 				cdnCompanyConfigurationTemporarySwapper =
@@ -265,6 +322,67 @@ public class CDNModelListenerTest {
 			_fragmentEntryLocalService.publishDraft(draftFragmentEntry);
 
 			_assertPurge("lfr-p" + layout.getPlid());
+		}
+	}
+
+	@FeatureFlag("LPD-107638")
+	@Test
+	@TestInfo("LPD-115752")
+	public void testFriendlyURLEntryModelListener() throws Exception {
+		try (CompanyConfigurationTemporarySwapper
+				cdnCompanyConfigurationTemporarySwapper =
+					_getCDNCompanyConfigurationTemporarySwapper()) {
+
+			long classNameId = _portal.getClassNameId(JournalArticle.class);
+			long classPK = RandomTestUtil.randomLong();
+
+			FriendlyURLEntry friendlyURLEntry =
+				_friendlyURLEntryLocalService.addFriendlyURLEntry(
+					_group.getGroupId(), classNameId, classPK,
+					RandomTestUtil.randomString(), _serviceContext);
+
+			_assertNoPurge();
+
+			FriendlyURLEntry newFriendlyURLEntry =
+				_friendlyURLEntryLocalService.addFriendlyURLEntry(
+					_group.getGroupId(), classNameId, classPK,
+					RandomTestUtil.randomString(), _serviceContext);
+
+			String journalArticleCacheTag = "lfr-wc" + classPK;
+
+			String overflowCacheTag = "lfr-x" + _group.getGroupId();
+
+			_assertPurge(journalArticleCacheTag, overflowCacheTag);
+
+			_friendlyURLEntryLocalService.setMainFriendlyURLEntry(
+				friendlyURLEntry);
+
+			_assertPurge(journalArticleCacheTag, overflowCacheTag);
+
+			FriendlyURLEntryLocalization friendlyURLEntryLocalization =
+				_friendlyURLEntryLocalService.getFriendlyURLEntryLocalization(
+					newFriendlyURLEntry.getFriendlyURLEntryId(),
+					newFriendlyURLEntry.getDefaultLanguageId());
+
+			_friendlyURLEntryLocalService.updateFriendlyURLLocalization(
+				friendlyURLEntryLocalization.
+					getFriendlyURLEntryLocalizationId(),
+				RandomTestUtil.randomString());
+
+			_assertPurge(journalArticleCacheTag, overflowCacheTag);
+
+			_friendlyURLEntryLocalService.deleteFriendlyURLEntry(
+				_group.getGroupId(), classNameId, classPK);
+
+			_assertPurge(journalArticleCacheTag, overflowCacheTag);
+
+			_friendlyURLEntryLocalService.addFriendlyURLEntry(
+				_group.getGroupId(),
+				_portal.getClassNameId(StyleBookEntry.class),
+				RandomTestUtil.randomLong(), RandomTestUtil.randomString(),
+				_serviceContext);
+
+			_assertNoPurge();
 		}
 	}
 
@@ -905,6 +1023,10 @@ public class CDNModelListenerTest {
 			Propagation.REQUIRED, new Class<?>[] {Exception.class});
 
 	@Inject
+	private AssetDisplayPageEntryLocalService
+		_assetDisplayPageEntryLocalService;
+
+	@Inject
 	private AssetListEntryLocalService _assetListEntryLocalService;
 
 	private final BlockingQueue<String> _bodies = new LinkedBlockingQueue<>();
@@ -921,6 +1043,9 @@ public class CDNModelListenerTest {
 
 	@Inject
 	private FragmentEntryLocalService _fragmentEntryLocalService;
+
+	@Inject
+	private FriendlyURLEntryLocalService _friendlyURLEntryLocalService;
 
 	@DeleteAfterTestRun
 	private Group _group;
