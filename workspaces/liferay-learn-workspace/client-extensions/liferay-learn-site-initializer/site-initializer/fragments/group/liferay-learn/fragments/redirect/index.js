@@ -8,5 +8,10 @@ const url = new URL(window.location.href);
 const redirectURL = url.searchParams.get('redirect_url');
 
 if (redirectURL) {
-	window.location.href = redirectURL;
+	const parsedRedirectURL = URL.parse(redirectURL, window.location.origin);
+
+	window.location.href =
+		parsedRedirectURL?.origin === window.location.origin
+			? parsedRedirectURL.href
+			: '/';
 }
