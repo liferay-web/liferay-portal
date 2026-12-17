@@ -91,10 +91,10 @@ public class CourseProgressDownloadRestController extends BaseRestController {
 				).build(
 				).toUri()));
 
-		JSONArray jsonArray = jsonObject.getJSONArray("roleBriefs");
+		JSONArray roleBriefsJSONArray = jsonObject.getJSONArray("roleBriefs");
 
-		for (int i = 0; i < jsonArray.length(); i++) {
-			JSONObject roleBriefJSONObject = jsonArray.getJSONObject(i);
+		for (int i = 0; i < roleBriefsJSONArray.length(); i++) {
+			JSONObject roleBriefJSONObject = roleBriefsJSONArray.getJSONObject(i);
 
 			if (Objects.equals(
 					roleBriefJSONObject.getString("name"), "Administrator")) {
