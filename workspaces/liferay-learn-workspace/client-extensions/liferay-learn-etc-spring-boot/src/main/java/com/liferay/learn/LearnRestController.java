@@ -216,6 +216,10 @@ public class LearnRestController extends BaseRestController {
 			@RequestBody String json)
 		throws Exception {
 
+		if (!_hasPermission(jwt, quizId)) {
+			return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+		}
+
 		Map<String, Object> quizResultMap = _getQuizResult(
 			new JSONObject(json),
 			new JSONObject(
