@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
@@ -27,6 +28,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -53,6 +55,10 @@ public class CourseProgressDownloadRestController extends BaseRestController {
 			@RequestParam("startDate") String startDate)
 		throws IOException {
 
+		if (!_hasPermission(jwt)) {
+			return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+		}
+
 		return ResponseEntity.ok(
 		).header(
 			"Content-Disposition",
@@ -74,6 +80,30 @@ public class CourseProgressDownloadRestController extends BaseRestController {
 	private String _getAuthorization() {
 		return _liferayOAuth2AccessTokenManager.getAuthorization(
 			"liferay-learn-etc-spring-boot-oahs");
+	}
+
+	private boolean _hasPermission(Jwt jwt) {
+		JSONObject jsonObject = new JSONObject(
+			get(
+				"Bearer " + jwt.getTokenValue(),
+				UriComponentsBuilder.fromPath(
+					"/o/headless-admin-user/v1.0/my-user-account"
+				).build(
+				).toUri()));
+
+		JSONArray jsonArray = jsonObject.getJSONArray("roleBriefs");
+
+		for (int i = 0; i < jsonArray.length(); i++) {
+			JSONObject roleBriefJSONObject = jsonArray.getJSONObject(i);
+
+			if (Objects.equals(
+					roleBriefJSONObject.getString("name"), "Administrator")) {
+
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private void _loadCourseQuizzes() {
