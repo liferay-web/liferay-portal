@@ -88,6 +88,10 @@ function debounce(callback, time) {
 	debounceTimer = window.setTimeout(callback, time);
 }
 
+function escapeRegExp(text) {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function getBreadcrumbFromURL(url) {
 	if (!url) {
 		return '';
@@ -172,9 +176,22 @@ function performSearch(query) {
 							'.search-suggestion-item-content'
 						);
 
-						suggestionContent.innerHTML = contentText.replace(
-							new RegExp('(' + query + ')', 'gi'),
-							`<b>$1</b>`
+						suggestionContent.replaceChildren(
+							...contentText
+								.split(
+									new RegExp(`(${escapeRegExp(query)})`, 'gi')
+								)
+								.map((part, index) => {
+									if (index % 2 === 0) {
+										return part;
+									}
+
+									const bold = document.createElement('b');
+
+									bold.textContent = part;
+
+									return bold;
+								})
 						);
 					}
 
