@@ -22,6 +22,7 @@ import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,6 +32,7 @@ import org.json.JSONObject;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -43,6 +45,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
@@ -169,6 +172,10 @@ public class LearnRestController extends BaseRestController {
 	public ResponseEntity<Object> getQuizQuestions(
 			@AuthenticationPrincipal Jwt jwt, @PathVariable long quizId)
 		throws Exception {
+
+		if (!_hasPermission(jwt, quizId)) {
+			return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+		}
 
 		return new ResponseEntity<>(
 			new JSONObject(
@@ -415,6 +422,31 @@ public class LearnRestController extends BaseRestController {
 			Math.round((achievedQuizScore / totalQuizScore) * 100));
 
 		return map;
+	}
+
+	private boolean _hasPermission(Jwt jwt, long quizId) {
+		Map<String, String> httpHeadersMap = new HashMap<>();
+
+		if (jwt != null) {
+			httpHeadersMap.put(
+				HttpHeaders.AUTHORIZATION, "Bearer " + jwt.getTokenValue());
+		}
+
+		try {
+			get(
+				httpHeadersMap,
+				UriComponentsBuilder.fromPath(
+					"/o/c/p2s3quizes/" + quizId
+				).queryParam(
+					"fields", "id"
+				).build(
+				).toUri());
+
+			return true;
+		}
+		catch (WebClientResponseException.NotFound notFound) {
+			return false;
+		}
 	}
 
 	private void _postUserBadge(long quizId, long userId) {
