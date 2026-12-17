@@ -3,20 +3,6 @@
 		"pageElements": [
 			{
 				"definition": {
-					"fragment": {
-						"key": "header"
-					},
-					"fragmentConfig": {
-						"additionalCssStyling": ""
-					},
-					"fragmentFields": [
-					],
-					"indexed": true
-				},
-				"type": "Fragment"
-			},
-			{
-				"definition": {
 					"fragmentSettings": {
 						"unallowedFragments": [
 						]
