@@ -4,9 +4,6 @@
  */
 
 /* eslint-disable no-undef */
-['DOMContentLoaded', 'resize'].forEach((event) =>
-	window.addEventListener(event, checkScreenSize)
-);
 
 const controlMenu = document.getElementById('ControlMenu');
 const documentationEducationDropdown = document.querySelector(
@@ -164,7 +161,9 @@ function performSearch(query) {
 					);
 
 					suggestionTitle.textContent = suggestion.text;
-					let contentText = suggestion.attributes.assetSearchSummary;
+					let contentText = (
+						suggestion.attributes.assetSearchSummary || ''
+					).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 
 					if (contentText) {
 						contentText = contentText.substring(0, 500);
@@ -258,6 +257,7 @@ window.addEventListener('load', () => {
 	}
 
 	fragmentSearchElements.searchSuggestionsInput.value = '';
+
 	[
 		['.account-info', '.account-info', 'menu-open'],
 		['.account-info', '.account-dropdown-nav', 'show', true],
@@ -285,7 +285,7 @@ fragmentSearchElements.searchSuggestionsInput.addEventListener('input', () => {
 document.getElementById('searchIcon').addEventListener('click', changeFocus);
 
 window.addEventListener('keyup', (event) => {
-	if (event.code === 'Escape' || event.key === 'Escape') {
+	if (event.key === 'Escape') {
 		if (!siteSearchWrapper.classList.contains('search-open')) {
 			return;
 		}
@@ -293,12 +293,20 @@ window.addEventListener('keyup', (event) => {
 		searchInput.blur();
 		siteSearchWrapper.classList.remove('search-open');
 	}
-	if (
-		(event.code === 'Slash' || event.key === '/') &&
-		inputElements.indexOf(document.activeElement.tagName.toLowerCase()) ===
-			-1
-	) {
+
+	if (event.key === '/') {
+		const target = event.composedPath()[0];
+
+		if (
+			target instanceof Element &&
+			(inputElements.includes(target.tagName.toLowerCase()) ||
+				target.isContentEditable)
+		) {
+			return;
+		}
+
 		searchInput.focus();
+
 		if (siteSearchWrapper.classList.contains('search-open')) {
 			return;
 		}
@@ -306,3 +314,109 @@ window.addEventListener('keyup', (event) => {
 		siteSearchWrapper.classList.add('search-open');
 	}
 });
+
+// DG-3856 BEGIN: Search Bar suggestions cleanup (decisions D5, D6)
+/*
+ * DG-3856 (D5, D6): clean raw Markdown links in the Search Bar widget suggestions.
+ *
+ * The Search Bar widget (portal-search-web, SearchBar.js) renders each
+ * suggestion's `attributes.assetSearchSummary` as plain text inside
+ *   .search-bar-suggestions-dropdown-menu .suggestion-item-description
+ * The summary is the article Description, which contains Markdown links from
+ * Sphinx badges, e.g. "[Beta Feature](../../.../feature-flags.md#beta-feature-flags)".
+ *
+ * This script rewrites, in the browser only, every text node inside that
+ * element: "[text](url)" becomes "text" (same rule as the LEARN_SEARCH_RESULTS
+ * template line, D6). It does not change data, requests, or the widget code.
+ *
+ * Safe to load more than once (guard), cheap (works only on mutations inside
+ * the suggestions dropdown), idempotent (cleaned text no longer matches).
+ */
+(function () {
+	if (window.__dg3856CleanSuggestions) {
+		return;
+	}
+
+	window.__dg3856CleanSuggestions = true;
+
+	var LINK = /\[([^\]]*)\]\([^)]*\)/g;
+	var SCOPE =
+		'.search-bar-suggestions-dropdown-menu .suggestion-item-description';
+
+	function cleanText(value) {
+		return value.replace(LINK, '$1');
+	}
+
+	function cleanNode(node) {
+		if (!node) {
+			return;
+		}
+
+		if (node.nodeType === 3) {
+			var parent = node.parentElement;
+
+			if (parent && parent.closest(SCOPE)) {
+				var cleaned = cleanText(node.nodeValue);
+
+				if (cleaned !== node.nodeValue) {
+					node.nodeValue = cleaned;
+				}
+			}
+
+			return;
+		}
+
+		if (node.nodeType !== 1) {
+			return;
+		}
+
+		var roots = [];
+
+		if (node.matches(SCOPE) || node.closest(SCOPE)) {
+			roots.push(node);
+		}
+		else {
+			roots = Array.prototype.slice.call(node.querySelectorAll(SCOPE));
+		}
+
+		roots.forEach(function (root) {
+			var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			var text;
+
+			while ((text = walker.nextNode())) {
+				var cleaned = cleanText(text.nodeValue);
+
+				if (cleaned !== text.nodeValue) {
+					text.nodeValue = cleaned;
+				}
+			}
+		});
+	}
+
+	function start() {
+		cleanNode(document.body);
+
+		new MutationObserver(function (mutations) {
+			mutations.forEach(function (mutation) {
+				if (mutation.type === 'characterData') {
+					cleanNode(mutation.target);
+				}
+				else {
+					mutation.addedNodes.forEach(cleanNode);
+				}
+			});
+		}).observe(document.body, {
+			characterData: true,
+			childList: true,
+			subtree: true,
+		});
+	}
+
+	if (document.body) {
+		start();
+	}
+	else {
+		document.addEventListener('DOMContentLoaded', start);
+	}
+})();
+// DG-3856 END
