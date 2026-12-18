@@ -7,6 +7,10 @@ package com.liferay.learn;
 
 import com.liferay.client.extension.util.spring.boot3.BaseRestController;
 import com.liferay.client.extension.util.spring.boot3.client.LiferayOAuth2AccessTokenManager;
+import com.liferay.petra.string.CharPool;
+import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.util.ArrayUtil;
+import com.liferay.portal.kernel.util.Validator;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -69,6 +73,16 @@ public class CourseProgressDownloadRestController extends BaseRestController {
 
 			}
 		);
+	}
+
+	private String _encode(String string) {
+		if (Validator.isNotNull(string) &&
+			ArrayUtil.contains(_FORMULA_PREFIXES, string.charAt(0))) {
+
+			string = StringPool.APOSTROPHE + string;
+		}
+
+		return string;
 	}
 
 	private String _getAuthorization() {
@@ -239,13 +253,13 @@ public class CourseProgressDownloadRestController extends BaseRestController {
 					);
 
 					csvPrinter.printRecord(
-						(fullName.length > 0) ? fullName[0] : "",
-						(fullName.length > 1) ? fullName[1] : "",
-						userJSONObject.optString("emailAddress", ""),
-						courseJSONObject.optString("title", ""),
+						_encode((fullName.length > 0) ? fullName[0] : ""),
+						_encode((fullName.length > 1) ? fullName[1] : ""),
+						_encode(userJSONObject.optString("emailAddress", "")),
+						_encode(courseJSONObject.optString("title", "")),
 						(progress >= 100) ? "completed" : "in progress",
 						String.format("%.2f", progress),
-						String.join(" | ", userGroupNames));
+						_encode(String.join(" | ", userGroupNames)));
 				}
 			}
 
@@ -255,6 +269,11 @@ public class CourseProgressDownloadRestController extends BaseRestController {
 			throw new IOException(exception);
 		}
 	}
+
+	private static final char[] _FORMULA_PREFIXES = {
+		CharPool.AT, CharPool.EQUAL, CharPool.MINUS, CharPool.PLUS,
+		CharPool.RETURN, CharPool.TAB
+	};
 
 	private Map<Long, Long> _courseQuizzes;
 
