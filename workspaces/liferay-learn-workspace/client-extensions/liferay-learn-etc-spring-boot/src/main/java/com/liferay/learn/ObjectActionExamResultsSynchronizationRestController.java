@@ -44,6 +44,12 @@ public class ObjectActionExamResultsSynchronizationRestController
 	public ResponseEntity<String> post(
 		@AuthenticationPrincipal Jwt jwt, @RequestBody String json) {
 
+		JSONObject jsonObject = new JSONObject(json);
+
+		if (!_hasPermission(jwt, jsonObject.getLong("classPK"))) {
+			return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+		}
+
 		if (_log.isInfoEnabled()) {
 			_log.info("Started exam results synchronization");
 		}
@@ -71,13 +77,8 @@ public class ObjectActionExamResultsSynchronizationRestController
 		}
 		finally {
 			_updateExamResultsSynchronization(
-				new JSONObject(
-					json
-				).getLong(
-					"classPK"
-				),
-				examResultAmount, System.currentTimeMillis() - startTime,
-				status);
+				jsonObject.getLong("classPK"), examResultAmount,
+				System.currentTimeMillis() - startTime, status);
 		}
 
 		if (_log.isInfoEnabled()) {
@@ -177,6 +178,23 @@ public class ObjectActionExamResultsSynchronizationRestController
 				"testName"
 			)
 		).toString();
+	}
+
+	private boolean _hasPermission(Jwt jwt, long objectEntryId) {
+		try {
+			get(
+				"Bearer " + jwt.getTokenValue(),
+				UriComponentsBuilder.fromPath(
+					"/o/c/p2s3examresultssynchronizations/" + objectEntryId +
+						"/permissions"
+				).build(
+				).toUri());
+
+			return true;
+		}
+		catch (WebClientResponseException.NotFound notFound) {
+			return false;
+		}
 	}
 
 	private int _importExamResults(OffsetDateTime offsetDateTime) {
