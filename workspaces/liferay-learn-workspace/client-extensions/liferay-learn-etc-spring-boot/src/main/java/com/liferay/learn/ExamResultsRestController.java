@@ -6,6 +6,9 @@
 package com.liferay.learn;
 
 import com.liferay.client.extension.util.spring.boot3.BaseRestController;
+import com.liferay.petra.string.CharPool;
+import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -101,6 +104,16 @@ public class ExamResultsRestController extends BaseRestController {
 				"Unable to import CSV"
 			);
 		}
+	}
+
+	private String _encode(String string) {
+		if (Validator.isNotNull(string) &&
+			ArrayUtil.contains(_FORMULA_PREFIXES, string.charAt(0))) {
+
+			string = StringPool.APOSTROPHE + string;
+		}
+
+		return string;
 	}
 
 	private String _process(
@@ -227,17 +240,18 @@ public class ExamResultsRestController extends BaseRestController {
 					JSONObject jsonObject2 = jsonArray.getJSONObject(j);
 
 					csvPrinter.printRecord(
-						jsonObject2.getString("firstName"),
-						jsonObject2.getString("lastName"),
-						jsonObject2.getString("emailAddress"),
-						jsonObject2.getString("examName"),
+						_encode(jsonObject2.getString("firstName")),
+						_encode(jsonObject2.getString("lastName")),
+						_encode(jsonObject2.getString("emailAddress")),
+						_encode(jsonObject2.getString("examName")),
 						jsonObject2.getString("date"),
 						jsonObject2.getDouble("score"),
-						jsonObject2.getJSONObject(
-							"result"
-						).getString(
-							"name"
-						));
+						_encode(
+							jsonObject2.getJSONObject(
+								"result"
+							).getString(
+								"name"
+							)));
 				}
 
 				lastPage = jsonObject1.getInt("lastPage");
@@ -249,6 +263,11 @@ public class ExamResultsRestController extends BaseRestController {
 			throw new IOException(exception);
 		}
 	}
+
+	private static final char[] _FORMULA_PREFIXES = {
+		CharPool.AT, CharPool.EQUAL, CharPool.MINUS, CharPool.PLUS,
+		CharPool.RETURN, CharPool.TAB
+	};
 
 	private static final Log _log = LogFactory.getLog(
 		ExamResultsRestController.class);
