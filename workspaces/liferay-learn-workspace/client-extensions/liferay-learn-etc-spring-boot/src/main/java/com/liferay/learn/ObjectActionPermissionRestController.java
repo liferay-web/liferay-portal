@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
@@ -43,16 +44,24 @@ public class ObjectActionPermissionRestController extends BaseRestController {
 
 		JSONObject jsonObject = new JSONObject(json);
 
+		JSONObject objectDefinitionJSONObject = new JSONObject(
+			get(
+				_getAuthorization(),
+				UriComponentsBuilder.fromPath(
+					"/o/object-admin/v1.0/object-definitions/" +
+						jsonObject.getLong("objectDefinitionId")
+				).build(
+				).toUri()));
+
+		if (!_hasPermission(
+				jwt, jsonObject.getLong("classPK"),
+				objectDefinitionJSONObject.getString("restContextPath"))) {
+
+			return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+		}
+
 		_updateObjectEntryPermissions(
-			new JSONObject(
-				get(
-					_getAuthorization(),
-					UriComponentsBuilder.fromPath(
-						"/o/object-admin/v1.0/object-definitions/" +
-							jsonObject.getLong("objectDefinitionId")
-					).build(
-					).toUri())),
-			jsonObject.getLong("classPK"));
+			objectDefinitionJSONObject, jsonObject.getLong("classPK"));
 
 		return new ResponseEntity<>(json, HttpStatus.OK);
 	}
@@ -161,6 +170,25 @@ public class ObjectActionPermissionRestController extends BaseRestController {
 		return map;
 	}
 
+	private boolean _hasPermission(
+		Jwt jwt, long objectEntryId, String restContextPath) {
+
+		try {
+			get(
+				"Bearer " + jwt.getTokenValue(),
+				UriComponentsBuilder.fromPath(
+					StringBundler.concat(
+						restContextPath, "/", objectEntryId, "/permissions")
+				).build(
+				).toUri());
+
+			return true;
+		}
+		catch (WebClientResponseException.NotFound notFound) {
+			return false;
+		}
+	}
+
 	private void _updateObjectEntryPermissions(
 		JSONObject jsonObject, long objectEntryId) {
 
@@ -214,7 +242,8 @@ public class ObjectActionPermissionRestController extends BaseRestController {
 		"DELETE", "PERMISSIONS", "UPDATE", "VIEW");
 	private static final List<String>
 		_excludedObjectDefinitionsExternalReferenceCodes = Arrays.asList(
-			"T4T14_ENROLLMENTS", "T4T14_QUIZ_ANSWER", "T4T14_QUIZ_QUESTION");
+			"P2S3_ENROLLMENT", "P2S3_QUIZ_ANSWER", "P2S3_QUIZ_QUESTION",
+			"P2S3_QUIZ_RESULT");
 
 	@Autowired
 	private LiferayOAuth2AccessTokenManager _liferayOAuth2AccessTokenManager;
