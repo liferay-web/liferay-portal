@@ -1,3 +1,13 @@
-body {
-	background: white;
+:root {
+	--color-brand-primary: var(--color-action-primary-default, #0b5fff);
+	font-size: 16px;
+}
+
+liferay-learn-custom-element {
+	display: block;
+	min-height: 100vh;
+
+	.container-fluid-max-xl {
+		max-width: 1460px;
+	}
 }

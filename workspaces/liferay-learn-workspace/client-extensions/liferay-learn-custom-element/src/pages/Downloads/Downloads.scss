@@ -1,0 +1,302 @@
+.downloads {
+	.downloads-body {
+		align-items: flex-start;
+		gap: 48px;
+
+		@media (max-width: 991.98px) {
+			flex-direction: column;
+		}
+	}
+
+	.downloads-entries-header {
+		border-bottom: 1px solid #e2e2e4;
+		color: #6c6c75;
+		font-size: 16px;
+		gap: 26px;
+		line-height: 24px;
+		padding: 4px 0;
+
+		@media (max-width: 767.98px) {
+			display: none !important;
+		}
+	}
+
+	.downloads-entry {
+		border-bottom: 1px solid #e2e2e4;
+		gap: 8px 26px;
+		padding: 24px 0;
+
+		&:last-child {
+			border-bottom: 0;
+		}
+
+		.downloads-entry-date {
+			color: #282934;
+			font-size: 13px;
+			line-height: 32px;
+		}
+	}
+
+	.downloads-entry-alert {
+		background-color: #e6ebf5;
+		border-radius: 8px;
+		color: #1c3667;
+		font-size: 16px;
+		line-height: 24px;
+		padding: 16px;
+
+		a {
+			color: #004ad7;
+			font-weight: 600;
+		}
+
+		> div > :last-child {
+			margin-bottom: 0;
+		}
+	}
+
+	.downloads-entry-alert-icon.lexicon-icon {
+		color: #25488a;
+		height: 16px;
+		margin-top: 4px;
+		width: 16px;
+	}
+
+	.downloads-entry-content {
+		gap: 24px;
+		min-width: 0;
+	}
+
+	.downloads-entry-date {
+		white-space: nowrap;
+		width: 72px;
+	}
+
+	.downloads-entry-links {
+		gap: 4px 18px;
+
+		a {
+			color: #004ad7;
+			font-size: 16px;
+			line-height: 24px;
+		}
+
+		a + a {
+			border-left: 1px solid #e2e2e4;
+			padding-left: 18px;
+		}
+	}
+
+	.downloads-entry-notes {
+		color: #54555f;
+		font-size: 16px;
+		line-height: 24px;
+
+		> :last-child {
+			margin-bottom: 0;
+		}
+	}
+
+	.downloads-entry-title {
+		font-size: 21px;
+		font-weight: 600;
+		line-height: 32px;
+
+		a {
+			color: #2b3a4b;
+			text-decoration: underline;
+		}
+	}
+
+	.downloads-file-actions {
+		gap: 16px 17px;
+	}
+
+	.downloads-file-button.btn {
+		border-radius: 8px;
+		font-size: 18px;
+		height: 48px;
+		line-height: 24px;
+		padding: 12px 16px;
+	}
+
+	.downloads-file-details {
+		color: #282934;
+		font-size: 13px;
+		gap: 4px 26px;
+		line-height: 16px;
+
+		> span {
+			min-width: 0;
+		}
+	}
+
+	.downloads-file-select {
+		max-width: 100%;
+		width: 320px;
+
+		.form-control {
+			appearance: none;
+			background-color: #fff;
+			background-image: none;
+			border: 1px solid #b1b2b9;
+			border-radius: 8px;
+			color: #282934;
+			font-size: 16px;
+			height: 48px;
+			line-height: 24px;
+			padding: 12px 40px 12px 16px;
+			text-overflow: ellipsis;
+		}
+	}
+
+	.downloads-file-select-caret.lexicon-icon {
+		color: #999aa3;
+		height: 16px;
+		pointer-events: none;
+		position: absolute;
+		right: 16px;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 16px;
+	}
+
+	.downloads-files {
+		gap: 24px;
+	}
+
+	.downloads-filter {
+		border: 1px solid #e2e2e4;
+		border-radius: 16px;
+		max-width: 800px;
+
+		@media (max-width: 767.98px) {
+			flex-direction: column;
+		}
+	}
+
+	.downloads-hero {
+		background: linear-gradient(
+			180deg,
+			#00256c 7.92%,
+			#0038a3 26.67%,
+			#0b5fff 43.6%,
+			#00a4fa 61.87%,
+			rgba(46, 183, 255, 0.8) 73.84%,
+			rgba(255, 255, 255, 0.5) 91.88%
+		);
+		padding: 72px 0 40px;
+
+		@media (max-width: 767.98px) {
+			padding: 48px 0 32px;
+		}
+	}
+
+	.downloads-hero-content {
+		gap: 24px;
+		position: relative;
+		z-index: 1;
+	}
+
+	.downloads-hero-icon {
+		background-color: #e7efff;
+		border-radius: 10px;
+		display: flex;
+		padding: 6px;
+	}
+
+	.downloads-hero-title {
+		font-size: 43px;
+		line-height: 48px;
+
+		@media (max-width: 767.98px) {
+			font-size: 32px;
+			line-height: 40px;
+		}
+	}
+
+	.downloads-hero-waves {
+		pointer-events: none;
+		position: absolute;
+		right: 0;
+		top: calc(50% + 120px);
+		transform: translateY(-50%);
+	}
+
+	.downloads-main {
+		flex: 0 1 800px;
+		max-width: 800px;
+		min-width: 0;
+
+		@media (max-width: 991.98px) {
+			flex-basis: auto;
+			width: 100%;
+		}
+	}
+
+	.downloads-release-notes-card {
+		background-color: #f7f7f8;
+		border-radius: 10px;
+		color: #272833;
+		flex: 0 0 280px;
+		gap: 16px;
+		padding: 24px;
+
+		p {
+			font-size: 16px;
+			line-height: 24px;
+		}
+
+		@media (max-width: 991.98px) {
+			flex-basis: auto;
+			order: -1;
+			width: 100%;
+		}
+	}
+
+	.downloads-release-notes-card-icon {
+		height: 52px;
+		width: 52px;
+	}
+
+	.downloads-release-notes-card-icon-group {
+		left: 18.72px;
+		top: 16.22px;
+	}
+
+	.downloads-release-notes-card-icon-mask-group {
+		left: 1.85px;
+		top: 2.17px;
+	}
+
+	.downloads-release-notes-card-link {
+		border: 1px solid #2b3a4b;
+		border-radius: 4px;
+		color: #2b3a4b;
+		font-size: 14px;
+		line-height: 16px;
+		padding: 8px 12px;
+
+		&:hover,
+		&:focus {
+			background-color: #f1f2f5;
+			color: #2b3a4b;
+			text-decoration: none;
+		}
+
+		.lexicon-icon {
+			height: 12px;
+			margin: 2px;
+			width: 12px;
+		}
+	}
+
+	.downloads-release-notes-card-text {
+		gap: 16px;
+	}
+
+	.downloads-release-notes-card-title {
+		font-size: 24px;
+		line-height: 28px;
+	}
+}

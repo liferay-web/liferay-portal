@@ -1,0 +1,113 @@
+.autocomplete {
+	flex: 4 1 0;
+	gap: 2px;
+	min-width: 0;
+
+	& + &::before {
+		background-color: #e2e2e4;
+		content: '';
+		height: 64px;
+		left: 0;
+		position: absolute;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 1px;
+	}
+
+	&::after {
+		border-radius: 12px;
+		bottom: 4px;
+		box-shadow: inset 0 0 0 2px #80acff;
+		content: '';
+		left: 4px;
+		opacity: 0;
+		pointer-events: none;
+		position: absolute;
+		right: 4px;
+		top: 4px;
+	}
+
+	&:focus-within::after {
+		opacity: 1;
+	}
+
+	.form-control {
+		background-color: transparent;
+		background-image: none;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		color: #282934;
+		font-family: var(--font-family-sans-serif, 'Source Sans 3');
+		font-size: 24px;
+		font-weight: 600;
+		height: 28px;
+		line-height: 28px;
+		min-width: 0;
+		padding: 0 32px 0 0;
+		text-overflow: ellipsis;
+
+		&:disabled {
+			background-color: transparent;
+			cursor: not-allowed;
+			opacity: 1;
+		}
+
+		&::placeholder {
+			color: #6c6c75;
+			font: inherit;
+			opacity: 1;
+		}
+	}
+
+	.input-group,
+	.input-group-item {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	label {
+		color: #6c6c75;
+		letter-spacing: 0.7px;
+		line-height: 20px;
+	}
+
+	@media (max-width: 767.98px) {
+		flex: none;
+		width: 100%;
+
+		& + &::before {
+			height: 1px;
+			left: 16px;
+			right: 16px;
+			top: 0;
+			transform: none;
+			width: auto;
+		}
+
+		.form-control {
+			font-size: 20px;
+		}
+	}
+}
+
+.autocomplete-caret {
+	&.lexicon-icon {
+		color: #999aa3;
+		height: 24px;
+		pointer-events: none;
+		position: absolute;
+		right: 0;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 24px;
+	}
+}
+
+.autocomplete-control {
+	height: 28px;
+
+	> svg:first-child:not(.lexicon-icon) {
+		flex-shrink: 0;
+	}
+}
