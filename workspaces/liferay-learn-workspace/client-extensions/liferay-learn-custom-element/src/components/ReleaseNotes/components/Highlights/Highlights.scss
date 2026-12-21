@@ -1,0 +1,81 @@
+.highlights-date {
+	color: #282934;
+	font-size: 14px;
+	line-height: 24px;
+}
+
+.highlights-item {
+	border-bottom: 1px solid #e2e2e4;
+
+	> td {
+		padding: 24px 12px;
+	}
+}
+
+.highlights-none {
+	color: #6c6c75;
+	line-height: 24px;
+}
+
+.highlights-section-body {
+	color: #282934;
+	line-height: 24px;
+	overflow-wrap: anywhere;
+	overflow-x: auto;
+
+	code {
+		overflow-wrap: anywhere;
+	}
+
+	img {
+		height: auto;
+		max-width: 100%;
+	}
+
+	pre {
+		white-space: pre-wrap;
+	}
+
+	> :last-child {
+		margin-bottom: 0;
+	}
+}
+
+.highlights-section-title {
+	color: #282934;
+	line-height: 24px;
+}
+
+.highlights-sort {
+	color: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+
+	.lexicon-icon {
+		height: 12px;
+		width: 12px;
+	}
+}
+
+.highlights-table {
+	.highlights-date {
+		width: 160px;
+
+		@media (max-width: 767.98px) {
+			width: auto;
+		}
+	}
+
+	thead th {
+		text-align: left;
+	}
+
+	tbody tr:hover > td {
+		background-color: transparent;
+	}
+}
+
+.highlights-title {
+	color: #282934;
+	line-height: 28px;
+}
