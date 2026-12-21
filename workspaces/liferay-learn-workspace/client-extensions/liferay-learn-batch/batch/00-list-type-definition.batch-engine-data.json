@@ -32,6 +32,137 @@
 			"name": "P2S3 Expertise Levels"
 		},
 		{
+			"externalReferenceCode": "P2S3_HIDDEN_JIRA_COMPONENTS",
+			"listTypeEntries": [
+				{
+					"externalReferenceCode": "1",
+					"key": "1",
+					"name": "1"
+				},
+				{
+					"externalReferenceCode": "ANALYTICS_ANDROID_CLIENT",
+					"key": "analyticsAndroidClient",
+					"name": "Analytics Android Client"
+				},
+				{
+					"externalReferenceCode": "ANALYTICS_SWIFT_CLIENT",
+					"key": "analyticsSwiftClient",
+					"name": "Analytics Swift Client"
+				},
+				{
+					"externalReferenceCode": "CHAT",
+					"key": "chat",
+					"name": "Chat"
+				},
+				{
+					"externalReferenceCode": "DEV_TOOLS_LIFERAY_JS_FRAGMENTS_TOOLKIT",
+					"key": "devToolsLiferayJSFragmentsToolkit",
+					"name": "Dev Tools > Liferay JS Fragments Toolkit"
+				},
+				{
+					"externalReferenceCode": "DIGITAL_SIGNATURE",
+					"key": "digitalSignature",
+					"name": "Digital Signature"
+				},
+				{
+					"externalReferenceCode": "DIGITAL_SIGNATURE_API",
+					"key": "digitalSignatureAPI",
+					"name": "Digital Signature > API"
+				},
+				{
+					"externalReferenceCode": "DIGITAL_SIGNATURE_FRAMEWORK",
+					"key": "digitalSignatureFramework",
+					"name": "Digital Signature > Framework"
+				},
+				{
+					"externalReferenceCode": "DIGITAL_SIGNATURE_INTEGRATIONS_DOCUSIGN",
+					"key": "digitalSignatureIntegrationsDocusign",
+					"name": "Digital Signature > Integrations > Docusign"
+				},
+				{
+					"externalReferenceCode": "INTERNAL",
+					"key": "internal",
+					"name": "Internal"
+				},
+				{
+					"externalReferenceCode": "IP_GEOCODER",
+					"key": "ipGeocoder",
+					"name": "IP Geocoder"
+				},
+				{
+					"externalReferenceCode": "IP_GEOCODER_SAMPLE",
+					"key": "ipGeocoderSample",
+					"name": "IP Geocoder > Sample"
+				},
+				{
+					"externalReferenceCode": "LIFERAY_FACES",
+					"key": "liferayFaces",
+					"name": "Liferay Faces"
+				},
+				{
+					"externalReferenceCode": "LIFERAY_IDE",
+					"key": "liferayIDE",
+					"name": "Liferay IDE"
+				},
+				{
+					"externalReferenceCode": "LIFERAY_SCREENS_COMPATIBILITY",
+					"key": "liferayScreensCompatibility",
+					"name": "Liferay Screens Compatibility"
+				},
+				{
+					"externalReferenceCode": "MEETINGS",
+					"key": "meetings",
+					"name": "Meetings"
+				},
+				{
+					"externalReferenceCode": "MOBILE_DEVICE_FAMILIES",
+					"key": "mobileDeviceFamilies",
+					"name": "Mobile Device Families"
+				},
+				{
+					"externalReferenceCode": "MULTI_FACTOR_AUTHENTICATION",
+					"key": "multiFactorAuthentication",
+					"name": "Multi-Factor Authentication"
+				},
+				{
+					"externalReferenceCode": "PUSH_NOTIFICATIONS",
+					"key": "pushNotifications",
+					"name": "Push Notifications"
+				},
+				{
+					"externalReferenceCode": "SECURITY_VULNERABILITY",
+					"key": "securityVulnerability",
+					"name": "Security Vulnerability"
+				},
+				{
+					"externalReferenceCode": "SELENIUM_INTERNAL_USE_ONLY",
+					"key": "seleniumInternalUseOnly",
+					"name": "Selenium - Internal use only"
+				},
+				{
+					"externalReferenceCode": "SPAM_MANAGEMENT",
+					"key": "spamManagement",
+					"name": "Spam Management"
+				},
+				{
+					"externalReferenceCode": "TASKS_PORTLET",
+					"key": "tasksPortlet",
+					"name": "Tasks Portlet"
+				},
+				{
+					"externalReferenceCode": "WELCOME_THEME_CONTENT",
+					"key": "welcomeThemeContent",
+					"name": "Welcome Theme & Content"
+				},
+				{
+					"externalReferenceCode": "WYSIWYG_PORTLET",
+					"key": "wysiwygPortlet",
+					"name": "WYSIWYG Portlet"
+				}
+			],
+			"name": "P2S3 Hidden Jira Components"
+		},
+		{
 			"externalReferenceCode": "P2S3_KNOWLEDGE_ARTICLE_SOURCE_TEAMS",
 			"listTypeEntries": [
 				{
