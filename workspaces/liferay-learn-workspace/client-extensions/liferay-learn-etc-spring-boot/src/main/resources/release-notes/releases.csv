@@ -1,0 +1,191 @@
+productVersion,key,name
+7.0,7010-base,GA
+7.0,7010-de-1,Fix Pack 1
+7.0,7010-de-2,Fix Pack 2
+7.0,7010-de-3,Fix Pack 3
+7.0,7010-de-4,Fix Pack 4
+7.0,7010-de-5,Fix Pack 5
+7.0,7010-de-6,Fix Pack 6
+7.0,7010-de-7,Fix Pack 7 (SP 1)
+7.0,7010-de-8,Fix Pack 8
+7.0,7010-de-9,Fix Pack 9
+7.0,7010-de-10,Fix Pack 10
+7.0,7010-de-11,Fix Pack 11
+7.0,7010-de-12,Fix Pack 12 (SP 2)
+7.0,7010-de-13,Fix Pack 13
+7.0,7010-de-14,Fix Pack 14 (SP 3)
+7.0,7010-de-15,Fix Pack 15
+7.0,7010-de-16,Fix Pack 16
+7.0,7010-de-17,Fix Pack 17
+7.0,7010-de-18,Fix Pack 18
+7.0,7010-de-19,Fix Pack 19
+7.0,7010-de-20,Fix Pack 20
+7.0,7010-de-21,Fix Pack 21
+7.0,7010-de-22,Fix Pack 22 (SP 4)
+7.0,7010-de-23,Fix Pack 23
+7.0,7010-de-24,Fix Pack 24
+7.0,7010-de-25,Fix Pack 25
+7.0,7010-de-26,Fix Pack 26
+7.0,7010-de-27,Fix Pack 27
+7.0,7010-de-28,Fix Pack 28
+7.0,7010-de-29,Fix Pack 29
+7.0,7010-de-30,Fix Pack 30 (SP 5)
+7.0,7010-de-31,Fix Pack 31
+7.0,7010-de-32,Fix Pack 32 (SP 6)
+7.0,7010-de-33,Fix Pack 33
+7.0,7010-de-34,Fix Pack 34
+7.0,7010-de-35,Fix Pack 35
+7.0,7010-de-36,Fix Pack 36
+7.0,7010-de-37,Fix Pack 37
+7.0,7010-de-38,Fix Pack 38
+7.0,7010-de-39,Fix Pack 39
+7.0,7010-de-40,Fix Pack 40 (SP 7)
+7.0,7010-de-41,Fix Pack 41
+7.0,7010-de-42,Fix Pack 42
+7.0,7010-de-43,Fix Pack 43
+7.0,7010-de-44,Fix Pack 44
+7.0,7010-de-45,Fix Pack 45
+7.0,7010-de-46,Fix Pack 46
+7.0,7010-de-47,Fix Pack 47
+7.0,7010-de-48,Fix Pack 48
+7.0,7010-de-49,Fix Pack 49
+7.0,7010-de-50,Fix Pack 50 (SP 8)
+7.0,7010-de-51,Fix Pack 51
+7.0,7010-de-52,Fix Pack 52
+7.0,7010-de-53,Fix Pack 53
+7.0,7010-de-54,Fix Pack 54
+7.0,7010-de-55,Fix Pack 55
+7.0,7010-de-56,Fix Pack 56
+7.0,7010-de-57,Fix Pack 57
+7.0,7010-de-58,Fix Pack 58
+7.0,7010-de-59,Fix Pack 59
+7.0,7010-de-60,Fix Pack 60 (SP 9)
+7.0,7010-de-61,Fix Pack 61
+7.0,7010-de-62,Fix Pack 62
+7.0,7010-de-63,Fix Pack 63
+7.0,7010-de-64,Fix Pack 64
+7.0,7010-de-65,Fix Pack 65
+7.0,7010-de-66,Fix Pack 66
+7.0,7010-de-67,Fix Pack 67
+7.0,7010-de-68,Fix Pack 68
+7.0,7010-de-69,Fix Pack 69
+7.0,7010-de-70,Fix Pack 70 (SP 10)
+7.0,7010-de-71,Fix Pack 71
+7.0,7010-de-72,Fix Pack 72
+7.0,7010-de-73,Fix Pack 73
+7.0,7010-de-74,Fix Pack 74
+7.0,7010-de-75,Fix Pack 75
+7.0,7010-de-76,Fix Pack 76
+7.0,7010-de-77,Fix Pack 77
+7.0,7010-de-78,Fix Pack 78
+7.0,7010-de-79,Fix Pack 79
+7.0,7010-de-80,Fix Pack 80 (SP 11)
+7.0,7010-de-81,Fix Pack 81
+7.0,7010-de-82,Fix Pack 82
+7.0,7010-de-83,Fix Pack 83
+7.0,7010-de-84,Fix Pack 84
+7.0,7010-de-85,Fix Pack 85
+7.0,7010-de-86,Fix Pack 86
+7.0,7010-de-87,Fix Pack 87 (SP12)
+7.0,7010-de-88,Fix Pack 88
+7.0,7010-de-89,Fix Pack 89
+7.0,7010-de-90,Fix Pack 90 (SP13)
+7.0,7010-de-91,Fix Pack 91
+7.0,7010-de-92,Fix Pack 92
+7.0,7010-de-93,Fix Pack 93 (SP14)
+7.0,7010-de-94,Fix Pack 94
+7.0,7010-de-95,Fix Pack 95
+7.0,7010-de-96,Fix Pack 96 (SP 15)
+7.0,7010-de-97,Fix Pack 97
+7.0,7010-de-98,Fix Pack 98
+7.0,7010-de-99,Fix Pack 99 (SP16)
+7.0,7010-de-100,Fix Pack 100
+7.0,7010-de-101,Fix Pack 101
+7.0,7010-de-102,Fix Pack 102 (SP 17)
+7.1,7110-base,GA
+7.1,7110-dxp-1,Fix Pack 1
+7.1,7110-dxp-2,Fix Pack 2
+7.1,7110-dxp-3,Fix Pack 3
+7.1,7110-dxp-4,Fix Pack 4
+7.1,7110-dxp-5,Fix Pack 5 (SP1)
+7.1,7110-dxp-6,Fix Pack 6
+7.1,7110-dxp-7,Fix Pack 7
+7.1,7110-dxp-8,Fix Pack 8
+7.1,7110-dxp-9,Fix Pack 9
+7.1,7110-dxp-10,Fix Pack 10 (SP2)
+7.1,7110-dxp-11,Fix Pack 11
+7.1,7110-dxp-12,Fix Pack 12
+7.1,7110-dxp-13,Fix Pack 13
+7.1,7110-dxp-14,Fix Pack 14
+7.1,7110-dxp-15,Fix Pack 15 (SP3)
+7.1,7110-dxp-16,Fix Pack 16
+7.1,7110-dxp-17,Fix Pack 17 (SP4)
+7.1,7110-dxp-18,Fix Pack 18
+7.1,7110-dxp-19,Fix Pack 19
+7.1,7110-dxp-20,Fix Pack 20 (SP5)
+7.1,7110-dxp-21,Fix Pack 21
+7.1,7110-dxp-22,Fix Pack 22
+7.1,7110-dxp-23,Fix Pack 23 (SP6)
+7.1,7110-dxp-24,Fix Pack 24
+7.1,7110-dxp-25,Fix Pack 25
+7.1,7110-dxp-26,Fix Pack 26 (SP7)
+7.1,7110-dxp-27,Fix Pack 27
+7.1,7110-dxp-28,Fix Pack 28 (SP8)
+7.2,7210-base,GA
+7.2,7210-dxp-1,Fix Pack 1
+7.2,7210-dxp-2,Fix Pack 2 (SP1)
+7.2,7210-dxp-3,Fix Pack 3
+7.2,7210-dxp-4,Fix Pack 4
+7.2,7210-dxp-5,Fix Pack 5 (SP2)
+7.2,7210-dxp-6,Fix Pack 6
+7.2,7210-dxp-7,Fix Pack 7
+7.2,7210-dxp-8,Fix Pack 8 (SP3)
+7.2,7210-dxp-9,Fix Pack 9
+7.2,7210-dxp-10,Fix Pack 10
+7.2,7210-dxp-11,Fix Pack 11 (SP4)
+7.2,7210-dxp-12,Fix Pack 12
+7.2,7210-dxp-13,Fix Pack 13
+7.2,7210-dxp-14,Fix Pack 14 (SP5)
+7.2,7210-dxp-15,Fix Pack 15
+7.2,7210-dxp-16,Fix Pack 16
+7.2,7210-dxp-17,Fix Pack 17 (SP6)
+7.2,7210-dxp-18,Fix Pack 18
+7.2,7210-dxp-19,Fix Pack 19 (SP7)
+7.2,7210-dxp-20,Fix Pack 20 (SP8)
+7.3,7310-base,GA
+7.3,7310-dxp-1,Fix Pack 1 (SP1)
+7.3,7310-dxp-2,Fix Pack 2
+7.3,7310-dxp-3,Service Pack 3
+7.3,7310-u4,Update 4
+7.3,7310-u5,Update 5
+7.3,7310-u6,Update 6
+7.3,7310-u7,Update 7
+7.3,7310-u8,Update 8
+7.3,7310-u9,Update 9
+7.3,7310-u10,Update 10
+7.3,7310-u11,Update 11
+7.3,7310-u12,Update 12
+7.3,7310-u13,Update 13
+7.3,7310-u14,Update 14
+7.3,7310-u15,Update 15
+7.3,7310-u16,Update 16
+7.3,7310-u17,Update 17
+7.3,7310-u18,Update 18
+7.3,7310-u19,Update 19
+7.3,7310-u20,Update 20
+7.3,7310-u21,Update 21
+7.3,7310-u22,Update 22
+7.3,7310-u23,Update 23
+7.3,7310-u24,Update 24
+7.3,7310-u25,Update 25
+7.3,7310-u26,Update 26
+7.3,7310-u27,Update 27
+7.3,7310-u28,Update 28
+7.3,7310-u29,Update 29
+7.3,7310-u30,Update 30
+7.3,7310-u31,Update 31
+7.3,7310-u32,Update 32
+7.3,7310-u33,Update 33
+7.3,7310-u34,Update 34
+7.3,7310-u35,Update 35
+7.3,7310-u36,Update 36
