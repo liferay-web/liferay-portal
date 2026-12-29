@@ -42,6 +42,7 @@ import com.liferay.osb.faro.engine.client.model.ChannelDataSource;
 import com.liferay.osb.faro.engine.client.model.Credentials;
 import com.liferay.osb.faro.engine.client.model.DataSource;
 import com.liferay.osb.faro.engine.client.model.DataSourceEntity;
+import com.liferay.osb.faro.engine.client.model.DataSourceEntityFilterValue;
 import com.liferay.osb.faro.engine.client.model.DataSourceFieldCatalogEntry;
 import com.liferay.osb.faro.engine.client.model.DataSourceProgress;
 import com.liferay.osb.faro.engine.client.model.DataSourceUsageMetric;
@@ -433,6 +434,10 @@ public interface ContactsEngineClient {
 	public Map<String, Object> getConnector(
 		FaroProject faroProject, String providerType);
 
+	public List<Map<String, Object>> getConnectorInputOptions(
+		FaroProject faroProject, String dataSourceId, String inputKey,
+		Map<String, String> inputs, String providerType);
+
 	public List<Map<String, Object>> getConnectors(FaroProject faroProject);
 
 	public long getDXPUsersCount(FaroProject faroProject, String id);
@@ -445,6 +450,9 @@ public interface ContactsEngineClient {
 
 	public List<DataSourceEntity> getDataSourceEntities(
 		FaroProject faroProject, String id);
+
+	public List<DataSourceEntityFilterValue> getDataSourceEntityFilterValues(
+		FaroProject faroProject, String id, String entityType);
 
 	public Map<String, List<DataSourceFieldCatalogEntry>>
 		getDataSourceFieldCatalogEntries(
@@ -540,9 +548,6 @@ public interface ContactsEngineClient {
 		FaroProject faroProject, String context, List<String> names, int cur,
 		int delta, List<OrderByField> orderByFields);
 
-	public List<Map<String, Object>> getG2Products(
-		FaroProject faroProject, String apiToken, String dataSourceId);
-
 	public long getIdentitiesCount(FaroProject faroProject);
 
 	public Individual getIndividual(
@@ -608,12 +613,12 @@ public interface ContactsEngineClient {
 	public Results<Individual> getIndividuals(
 		FaroProject faroProject, String accountId, List<String> accountTypes,
 		String activityStatus, String campaignId, String channelId,
-		String dataSourceId, List<String> fields, String filterString,
-		boolean includeAnonymousUsers, String individualSegmentId,
-		List<String> individualTypes, String interestName,
-		String notIndividualSegmentId, String query, String rangeEnd,
-		Integer rangeKey, String rangeStart, int cur, int delta,
-		List<OrderByField> orderByFields);
+		List<String> countries, String dataSourceId, List<String> fields,
+		String filterString, boolean includeAnonymousUsers,
+		String individualSegmentId, List<String> individualTypes,
+		String interestName, String notIndividualSegmentId, String query,
+		String rangeEnd, Integer rangeKey, String rangeStart, int cur,
+		int delta, List<OrderByField> orderByFields);
 
 	public Results<Individual> getIndividualsByIndividualSegment(
 		FaroProject faroProject, String individualSegmentsId, String query,
@@ -671,6 +676,8 @@ public interface ContactsEngineClient {
 
 	public Results<ProjectUsageMetric> getProjectUsageMetrics(
 		FaroProject faroProject, Date sinceDate);
+
+	public List<String> getProviderTypes(FaroProject faroProject);
 
 	public long getReportsExportCSVCount(
 			FaroProject faroProject, String path,
@@ -743,6 +750,9 @@ public interface ContactsEngineClient {
 		FaroProject faroProject, String id, String authScheme,
 		Credentials credentials, Event event, Map<String, String> inputs,
 		String name, Provider provider, String status, String url, long userId);
+
+	public void retryDataSourceMarketoActivitiesImport(
+		FaroProject faroProject, String id);
 
 	public void setEngineURL(String engineURL);
 

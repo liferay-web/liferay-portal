@@ -127,7 +127,7 @@ public class Sidecar {
 
 		ProcessChannel<Serializable> processChannel = null;
 		Future<ObjectValuePair<ProcessChannel<Serializable>, byte[]>> future =
-			SearchElasticsearch9ImplBundleActivator.getFuture();
+			SearchElasticsearch9ImplBundleActivator.removeFuture();
 
 		if (future != null) {
 			try {
@@ -305,9 +305,8 @@ public class Sidecar {
 		List<String> arguments, String bootstrapClassPath,
 		Map<String, String> environment, String runtimeClassPath) {
 
-		ProcessConfig.Builder builder = new ProcessConfig.Builder();
-
-		return builder.setArguments(
+		return new ProcessConfig.Builder(
+		).setArguments(
 			arguments
 		).setBootstrapClassPath(
 			bootstrapClassPath

@@ -8,6 +8,10 @@ import {Locator, Page, expect} from '@playwright/test';
 type ProductMenuState = ReturnType<typeof getProductMenuState>;
 
 function getProductMenuState(element: Element) {
+	if (element.classList.contains('sidenav-transition')) {
+		return 'changing';
+	}
+
 	if (element.classList.contains('open')) {
 		return 'pinned';
 	}
@@ -30,14 +34,22 @@ async function isProductMenuState(
 	return (await productMenu.evaluate(getProductMenuState)) === expectedState;
 }
 
+function getGlobalMenuButton(page: Page) {
+	return page.locator('[data-qa-id="globalMenu"]');
+}
+
+function getProductMenu(page: Page) {
+	return page
+		.getByLabel('Product Menu', {exact: true})
+		.or(page.locator('[data-qa-id="sideNavigation"]'));
+}
+
 export function getSidebarToggler(page: Page) {
 	return page.locator('[data-qa-id="sideNavigationToggler"]');
 }
 
 export async function openProductMenu(page: Page) {
-	const productMenu = page
-		.getByLabel('Product Menu', {exact: true})
-		.or(page.getByTestId('sideNavigation'));
+	const productMenu = getProductMenu(page);
 
 	if (await isProductMenuState(productMenu, 'pinned')) {
 		return;
@@ -74,9 +86,7 @@ export async function openProductMenu(page: Page) {
 }
 
 export async function closeProductMenu(page: Page) {
-	const productMenu = page
-		.getByLabel('Product Menu', {exact: true})
-		.or(page.getByTestId('sideNavigation'));
+	const productMenu = getProductMenu(page);
 
 	if (await isProductMenuState(productMenu, 'closed')) {
 		return;
@@ -125,4 +135,18 @@ export async function expectTogglerToKeepItsBox(page: Page) {
 	);
 
 	await expect.poll(() => toggler.boundingBox()).toEqual(pinnedBox);
+}
+
+export async function expectNavigationMenusToBeHidden(page: Page) {
+	await expect(getProductMenu(page)).toBeHidden();
+	await expect(getSidebarToggler(page)).toBeHidden();
+	await expect(page.getByLabel('Open Product Menu')).toBeHidden();
+	await expect(getGlobalMenuButton(page)).toBeHidden();
+}
+
+export async function expectNavigationMenusToBePinned(page: Page) {
+	await expect
+		.poll(() => isProductMenuState(getProductMenu(page), 'pinned'))
+		.toBe(true);
+	await expect(getGlobalMenuButton(page)).toBeVisible();
 }

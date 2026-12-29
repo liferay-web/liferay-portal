@@ -52,11 +52,12 @@ exports[`NewRequestModal renders 1`] = `
               </svg>
             </button>
           </div>
-          <form
-            class="form-root"
+          <div
+            class="modal-body"
           >
-            <div
-              class="modal-body"
+            <form
+              class="form-root"
+              id="newRequestForm"
             >
               <p
                 class="text-secondary"
@@ -311,15 +312,12 @@ exports[`NewRequestModal renders 1`] = `
                             class="mt-2 text-secondary"
                           >
                             Please upload files in CSV format. A sample file can be found 
-                            <a
-                              class=""
-                              download="example_user_request.csv"
-                              href="data:text/octet-stream;charset=utf-8,user@example.com
-user1@example.com
-user2@example.com"
+                            <button
+                              class="button-root p-0 btn btn-link"
+                              type="button"
                             >
                               here
-                            </a>
+                            </button>
                             .
                           </div>
                         </div>
@@ -328,34 +326,35 @@ user2@example.com"
                   </div>
                 </div>
               </div>
-            </div>
+            </form>
+          </div>
+          <div
+            class="modal-footer"
+          >
             <div
-              class="modal-footer"
+              class="modal-item-last"
             >
               <div
-                class="modal-item-last"
+                class="btn-group-spaced"
+                role="group"
               >
-                <div
-                  class="btn-group-spaced"
-                  role="group"
+                <button
+                  class="button-root btn btn-secondary"
+                  type="button"
                 >
-                  <button
-                    class="button-root btn btn-secondary"
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    class="button-root btn btn-primary"
-                    disabled=""
-                    type="submit"
-                  >
-                    Save
-                  </button>
-                </div>
+                  Cancel
+                </button>
+                <button
+                  class="button-root btn btn-primary"
+                  disabled=""
+                  form="newRequestForm"
+                  type="submit"
+                >
+                  Save
+                </button>
               </div>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </div>

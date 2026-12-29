@@ -28,12 +28,13 @@ export default function PermissionsMatrix({
 	values,
 }: PermissionsMatrixProps) {
 	if (!values) {
-		return section.loadValues ? <ClayLoadingIndicator /> : null;
+		return section.source ? <ClayLoadingIndicator /> : null;
 	}
 
 	return (
 		<DefaultPermissionForm
 			actions={section.actions}
+			fullScreen
 			onChange={(checkedRoleActions) =>
 				onChange(toRoleSelectedActions(checkedRoleActions))
 			}

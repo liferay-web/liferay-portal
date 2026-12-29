@@ -19,9 +19,11 @@ import {
 	INDIVIDUAL_PROPERTIES,
 	ORGANIZATION_PROPERTIES,
 	SESSION_PROPERTIES,
+	STARRED_ACCOUNT_PROPERTY,
 } from '../utils/properties';
+import {INDIVIDUAL_ACTIVITY_PROPERTY_KEY} from '../utils/constants';
 import {List} from 'immutable';
-import {PropertyGroup, PropertySubgroup} from 'shared/util/records';
+import {Property, PropertyGroup, PropertySubgroup} from 'shared/util/records';
 import {withError, withLoading, withQuery} from 'shared/hoc';
 
 const MAX_DELTA = 500;
@@ -104,12 +106,14 @@ const mapResultToProps = (
 	const individualCriteriaEnabled =
 		type === SegmentTypes.Batch && !isAccountSegment;
 
-	const accountProperties = accountMappings.items
-		.filter(
-			({context}: {context: string}) =>
-				isAccountSegment || context === FieldContexts.Account
-		)
-		.map(convertFieldMappingToAccountProperty);
+	const accountProperties = List<Property>(
+		accountMappings.items
+			.filter(
+				({context}: {context: string}) =>
+					isAccountSegment || context === FieldContexts.Account
+			)
+			.map(convertFieldMappingToAccountProperty)
+	);
 
 	const individualDemographicProperties =
 		individualDemographicsMappings.items.map(
@@ -147,6 +151,14 @@ const mapResultToProps = (
 					}),
 				]),
 			}),
+			type === SegmentTypes.Batch &&
+				new PropertyGroup({
+					label: Liferay.Language.get('marketo-activities'),
+					propertyKey: INDIVIDUAL_ACTIVITY_PROPERTY_KEY,
+					propertySubgroups: List([
+						new PropertySubgroup({properties: List()}),
+					]),
+				}),
 			individualCriteriaEnabled &&
 				new PropertyGroup({
 					label: Liferay.Language.get('individual'),
@@ -159,7 +171,11 @@ const mapResultToProps = (
 					propertyKey: FieldOwnerTypes.Account,
 					propertySubgroups: List([
 						new PropertySubgroup({
-							properties: List(accountProperties),
+							properties: isAccountSegment
+								? accountProperties.push(
+										STARRED_ACCOUNT_PROPERTY
+									)
+								: accountProperties,
 						}),
 					]),
 				}),

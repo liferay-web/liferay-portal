@@ -44,9 +44,14 @@ public class SearchElasticsearch9ImplBundleActivator
 	implements BundleActivator {
 
 	public static Future<ObjectValuePair<ProcessChannel<Serializable>, byte[]>>
-		getFuture() {
+		removeFuture() {
 
-		return _future;
+		Future<ObjectValuePair<ProcessChannel<Serializable>, byte[]>> future =
+			_future;
+
+		_future = null;
+
+		return future;
 	}
 
 	@Override
@@ -84,7 +89,7 @@ public class SearchElasticsearch9ImplBundleActivator
 			StringBundler.concat(
 				"(&(objectClass=", Release.class.getName(),
 				")(release.bundle.symbolic.name=", bundle.getSymbolicName(),
-				")(release.schema.version>=1.0.0))"));
+				")(release.schema.version>=1.1.0))"));
 
 		serviceLatch.openOn(
 			() -> _publishElasticsearchConfigurationReady(bundleContext));

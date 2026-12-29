@@ -8,6 +8,7 @@ package com.liferay.osb.faro.engine.client.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * @author Rachael Koestartyo
@@ -19,8 +20,16 @@ public class DataSourceEntity {
 		return _entityType;
 	}
 
+	public Set<String> getFilterValues() {
+		return _filterValues;
+	}
+
 	public String getLabel() {
 		return _label;
+	}
+
+	public MarketoActivitiesImport getMarketoActivitiesImport() {
+		return _marketoActivitiesImport;
 	}
 
 	public String getParentEntityType() {
@@ -43,8 +52,18 @@ public class DataSourceEntity {
 		_entityType = entityType;
 	}
 
+	public void setFilterValues(Set<String> filterValues) {
+		_filterValues = filterValues;
+	}
+
 	public void setLabel(String label) {
 		_label = label;
+	}
+
+	public void setMarketoActivitiesImport(
+		MarketoActivitiesImport marketoActivitiesImport) {
+
+		_marketoActivitiesImport = marketoActivitiesImport;
 	}
 
 	public void setParentEntityType(String parentEntityType) {
@@ -57,7 +76,9 @@ public class DataSourceEntity {
 
 	private boolean _enabled;
 	private String _entityType;
+	private Set<String> _filterValues;
 	private String _label;
+	private MarketoActivitiesImport _marketoActivitiesImport;
 	private String _parentEntityType;
 	private List<String> _requiredEntityTypes;
 

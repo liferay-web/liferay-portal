@@ -13,7 +13,7 @@ Create a GitHub PR for the current branch, transition the linked Jira tickets to
 
 ## Repository Settings
 
-The base branch is `master` in `liferay/liferay-portal` and `master-private` in `liferay/liferay-portal-ee`. Use the base branch of the repository that a remote of this checkout points at (check `git remote --verbose`).
+The base branch is `master` in `liferay/liferay-portal`, and `master` or `master-private` in `liferay/liferay-portal-ee`. Take both from the `pr-check` run: its `set_up_branch.sh` prints them as `BASE_BRANCH` and `REPOSITORY`, after picking them from the remotes and the history of the branch as its **Repository Settings** describe. When `pr-check` was skipped, pick them by the same rules, since `master` alone does not say which repository the branch belongs to.
 
 Below, `${BASE_BRANCH}` stands for that base branch, and `<repository>` stands for that repository without its organization, such as `liferay-portal`.
 
@@ -120,7 +120,7 @@ The **PR Check** section is the Results Summary block emitted by the `pr-check` 
 
 When `build/test-plan/result.json` exists and its `head` is the tested SHA, add a `Test plan: <count> run, <passed> passed.` line between the Results Summary block and the marker. Leave it out otherwise. Put a blank line before and after it. `<count>` is the number of entries in `tests`. `<passed>` is the number of those entries whose `result` is `passed`.
 
-When `build/pr-check/run.json` exists and its `sha` is the tested SHA, add its `minutes`, `model`, `skill`, and `tokens` fields to the marker, keeping the keys alphabetical, such as `<!-- pr-check {"minutes": 14, "model": "claude-opus-5-5", "result": "success", "sha": "<tested-SHA>", "skill": "<skill-hash>", "tokens": {"main": 895378, "reviewer": 707952, "subagents": 380217}} -->`. Leave them out otherwise. The webhook reads only `result` and `sha`, and the other fields record what the pr-check run alone cost, from `set_up_branch.sh` to `record_run.sh`, as `pr-check/SKILL.md` describes.
+When `build/pr-check/run.json` exists and its `sha` is the tested SHA, add its `minutes`, `model`, `skill`, and `tokens` fields to the marker, keeping the keys alphabetical, such as `<!-- pr-check {"minutes": 14, "model": "claude-opus-5-5", "result": "success", "sha": "<tested-SHA>", "skill": "<skill-hash>", "tokens": {"main": 895378, "reviewer": 707952, "subagents": 380217}} -->`. Leave them out otherwise. The webhook reads `result`, `sha`, and `skill`, and turns a `success` into a failure when `skill` is missing or matches neither the skill on `master` of the canonical repository nor the skill in the tested commit, so a run with an outdated copy of the skill never passes. The other fields record what the pr-check run alone cost, from `set_up_branch.sh` to `record_run.sh`, as `pr-check/SKILL.md` describes.
 
 When pr-check was skipped via `--skip-pr-check`, still write the section, but as a skip rather than a run. Under the same `## PR Check` heading, the body is a single `**pr-check: SKIPPED** — <reason>` line with no table, and the marker payload adds a `reason` field alongside `result` (set to `skipped`) and the PR head SHA. The JSON object keys are alphabetical (`reason`, `result`, `sha`).
 

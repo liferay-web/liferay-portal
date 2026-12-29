@@ -10,6 +10,7 @@ import React, {useEffect, useRef} from 'react';
 import CategorizationSuggestionService from '../../common/services/CategorizationSuggestionService';
 import {
 	AUTO_CATEGORIZE_AGENT,
+	CATEGORIZE_CONTENT_AGENT,
 	CATEGORIZE_EVENT,
 	COMMIT_EVENT,
 	CategorizationAction,
@@ -18,6 +19,9 @@ import {
 	GENERATE_TAGS_AGENT,
 	REQUEST_CATEGORIZE_EVENT,
 	RequestCategorizePayload,
+	TAG_CONTENT_AGENT,
+	startCategorizeContent,
+	startTagContent,
 } from '../../main_view/info_panel/components/categorizationAgentEvents';
 import ObjectEntryService from '../../main_view/info_panel/services/ObjectEntryService';
 import getEditedContent from '../utils/getEditedContent';
@@ -74,7 +78,48 @@ export default function useAssistantCategorization({
 
 			const fields = categorizationFieldsRef.current;
 
+			const categoryBriefs =
+				fields?.assetCategoryIds.value ??
+				data.taxonomyCategoryBriefs ??
+				[];
+
+			const appliedCategoryIds = categoryBriefs.map(
+				({taxonomyCategoryId}) => taxonomyCategoryId
+			);
+			const appliedTagNames = [
+				...(fields?.assetTagNames.value ?? data.keywords ?? []),
+			];
+			const classNameId =
+				data.systemProperties?.objectDefinitionBrief?.classNameId ?? -1;
+			const content = editedContent || data.contentRawText || '';
+
 			actions.forEach((action) => {
+				if (action.agent === 'categorize' && !action.targets?.length) {
+					startCategorizeContent({
+						appliedCategoryIds,
+						classNameId,
+						content,
+						count: action.count,
+						id: data.id,
+						spaceId: data.scopeId,
+					});
+
+					return;
+				}
+
+				if (action.agent === 'tag' && !action.targets?.length) {
+					startTagContent({
+						appliedTagNames,
+						classNameId,
+						content,
+						count: action.count,
+						id: data.id,
+						spaceId: data.scopeId || assetLibraryId || cmsGroupId,
+					});
+
+					return;
+				}
+
 				const agent =
 					action.agent === 'categorize'
 						? AUTO_CATEGORIZE_AGENT
@@ -83,8 +128,6 @@ export default function useAssistantCategorization({
 				const payload: CategorizeEventPayload = {
 					agent,
 					cmsGroupId,
-					content: editedContent || data.contentRawText || '',
-					count: action.count,
 					scopeId:
 						agent === AUTO_CATEGORIZE_AGENT
 							? data.scopeId
@@ -94,19 +137,11 @@ export default function useAssistantCategorization({
 				};
 
 				if (agent === AUTO_CATEGORIZE_AGENT) {
-					payload.classNameId =
-						data.systemProperties?.objectDefinitionBrief
-							?.classNameId ?? -1;
-					payload.currentCategoryIds = (
-						fields?.assetCategoryIds.value ??
-						data.taxonomyCategoryBriefs ??
-						[]
-					).map((brief) => brief.taxonomyCategoryId);
+					payload.classNameId = classNameId;
+					payload.currentCategoryIds = appliedCategoryIds;
 				}
 				else {
-					payload.currentTagNames = [
-						...(fields?.assetTagNames.value ?? data.keywords ?? []),
-					];
+					payload.currentTagNames = appliedTagNames;
 				}
 
 				Liferay.fire(CATEGORIZE_EVENT, payload);
@@ -128,7 +163,10 @@ export default function useAssistantCategorization({
 				return;
 			}
 
-			if (agent === AUTO_CATEGORIZE_AGENT) {
+			if (
+				agent === AUTO_CATEGORIZE_AGENT ||
+				agent === CATEGORIZE_CONTENT_AGENT
+			) {
 				const currentBriefs = fields.assetCategoryIds.value;
 
 				const briefs =
@@ -165,7 +203,10 @@ export default function useAssistantCategorization({
 					type: 'success',
 				});
 			}
-			else if (agent === GENERATE_TAGS_AGENT) {
+			else if (
+				agent === GENERATE_TAGS_AGENT ||
+				agent === TAG_CONTENT_AGENT
+			) {
 				const names =
 					await CategorizationSuggestionService.createTagNames(
 						suggestions,

@@ -45,6 +45,7 @@ const TYPES_WITHOUT_VALUE_LABEL: string[] = [
  * criterion and only its value inside.
  */
 const NESTED_COMPARISON_TYPES: string[] = [
+	PropertyTypes.AccountBoolean,
 	PropertyTypes.AccountDate,
 	PropertyTypes.AccountNumber,
 	PropertyTypes.AccountSelectText,
@@ -225,12 +226,27 @@ function getOccurrenceParts(
 	];
 }
 
+const EVENT_WORDING = {
+	accountVerb: Liferay.Language.get('at-least-one-individual-who-triggered'),
+	attributeLabel: Liferay.Language.get('where-event-attribute').toLowerCase(),
+	verb: Liferay.Language.get('triggered').toLowerCase(),
+};
+
+const INDIVIDUAL_ACTIVITY_WORDING = {
+	accountVerb: Liferay.Language.get('at-least-one-individual-who-performed'),
+	attributeLabel: Liferay.Language.get(
+		'where-activity-attribute'
+	).toLowerCase(),
+	verb: Liferay.Language.get('performed').toLowerCase(),
+};
+
 /**
  * The "where event attribute fileName contains "report"" part of an event or a
  * behavior.
  */
 function getAttributeFilterParts(
 	valueIMap: CustomValue,
+	label: string,
 	referencedEntities: ReferencedEntities = Map()
 ): Part[] {
 	const attributeCriterionIMap = getFilterCriterionIMapByPropertyNamePrefix(
@@ -250,7 +266,7 @@ function getAttributeFilterParts(
 	}
 
 	return [
-		Liferay.Language.get('where-event-attribute').toLowerCase(),
+		label,
 		labels.displayName,
 		labels.operatorLabel,
 		labels.displayValue,
@@ -272,12 +288,15 @@ function getActivityLabelParts(
 	const {operatorName, value} = criterion;
 	const {label, type} = property;
 
+	const {accountVerb, attributeLabel, verb} =
+		type === PropertyTypes.IndividualActivity
+			? INDIVIDUAL_ACTIVITY_WORDING
+			: EVENT_WORDING;
+
 	const parts: Part[] = [
 		getSegmentCategoryLabel(segmentCategory),
 		getOperatorLabel(operatorName ?? '', type),
-		segmentCategory === SegmentCategories.Account
-			? Liferay.Language.get('at-least-one-individual-who-triggered')
-			: Liferay.Language.get('triggered').toLowerCase(),
+		segmentCategory === SegmentCategories.Account ? accountVerb : verb,
 		label,
 	];
 
@@ -287,9 +306,7 @@ function getActivityLabelParts(
 
 	const valueIMap = value;
 
-	const isBehavior = type === PropertyTypes.Behavior;
-
-	if (isBehavior) {
+	if (type === PropertyTypes.Behavior) {
 		parts.push(...getBehaviorTargetParts(valueIMap, referencedEntities));
 	}
 
@@ -297,16 +314,20 @@ function getActivityLabelParts(
 		parts.push(
 			...getOccurrenceParts(
 				valueIMap,
-				isBehavior
-					? getFilterCriterionIMapByPropertyName(valueIMap, 'day')
-					: getFilterCriterionIMap(valueIMap, 2)
+				type === PropertyTypes.Event
+					? getFilterCriterionIMap(valueIMap, 2)
+					: getFilterCriterionIMapByPropertyName(valueIMap, 'day')
 			)
 		);
 	}
 
 	return [
 		...parts,
-		...getAttributeFilterParts(valueIMap, referencedEntities),
+		...getAttributeFilterParts(
+			valueIMap,
+			attributeLabel,
+			referencedEntities
+		),
 	];
 }
 
@@ -332,7 +353,11 @@ export function getCriterionLabel(
 		return Liferay.Language.get('custom-event-no-longer-exists');
 	}
 
-	if (type === PropertyTypes.Behavior || type === PropertyTypes.Event) {
+	if (
+		type === PropertyTypes.Behavior ||
+		type === PropertyTypes.Event ||
+		type === PropertyTypes.IndividualActivity
+	) {
 		return joinParts(getActivityLabelParts(criterion, property, options));
 	}
 

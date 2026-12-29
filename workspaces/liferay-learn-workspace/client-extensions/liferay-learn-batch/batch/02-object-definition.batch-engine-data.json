@@ -36,6 +36,17 @@
 					"type": "oneToMany"
 				},
 				{
+					"deletionType": "cascade",
+					"externalReferenceCode": "L_USER_TO_P2S3_LINKED_EMAILS",
+					"label": {
+						"en_US": "L User to P2S3 Linked Emails"
+					},
+					"name": "lUserToP2S3LinkedEmails",
+					"objectDefinitionExternalReferenceCode1": "L_USER",
+					"objectDefinitionExternalReferenceCode2": "P2S3_LINKED_EMAIL",
+					"type": "oneToMany"
+				},
+				{
 					"deletionType": "disassociate",
 					"externalReferenceCode": "L_USER_TO_P2S3_QUIZ_RESULTS",
 					"label": {
@@ -3556,6 +3567,158 @@
 				"label_i18n": "Approved"
 			},
 			"titleObjectFieldName": "title"
+		},
+		{
+			"active": true,
+			"enableCategorization": false,
+			"externalReferenceCode": "P2S3_LINKED_EMAIL",
+			"label": {
+				"en_US": "P2S3 Linked Email"
+			},
+			"name": "P2S3LinkedEmail",
+			"objectFields": [
+				{
+					"DBType": "String",
+					"businessType": "Text",
+					"externalReferenceCode": "EMAIL_ADDRESS",
+					"indexed": true,
+					"indexedAsKeyword": true,
+					"label": {
+						"en_US": "Email Address"
+					},
+					"localized": false,
+					"name": "emailAddress",
+					"objectFieldSettings": [
+						{
+							"name": "uniqueValues",
+							"value": true
+						}
+					],
+					"readOnly": "false",
+					"required": true,
+					"state": false,
+					"type": "String",
+					"unique": true
+				}
+			],
+			"objectFolderExternalReferenceCode": "P2S3_LEARNING_MANAGEMENT_SYSTEM",
+			"pluralLabel": {
+				"en_US": "P2S3 Linked Emails"
+			},
+			"portlet": true,
+			"scope": "company",
+			"status": {
+				"code": 0,
+				"label": "approved",
+				"label_i18n": "Approved"
+			}
+		},
+		{
+			"active": true,
+			"enableCategorization": false,
+			"externalReferenceCode": "P2S3_LINKED_EMAIL_CODE",
+			"label": {
+				"en_US": "P2S3 Linked Email Code"
+			},
+			"name": "P2S3LinkedEmailCode",
+			"objectActions": [
+				{
+					"active": true,
+					"externalReferenceCode": "P2S3_SEND_LINKED_EMAIL_CODE",
+					"label": {
+						"en_US": "Send Linked Email Code"
+					},
+					"name": "sendLinkedEmailCode",
+					"objectActionExecutorKey": "notification",
+					"objectActionTriggerKey": "onAfterAdd",
+					"parameters": {
+						"notificationTemplateExternalReferenceCode": "P2S3_LINKED_EMAIL_CODE",
+						"type": "email",
+						"usePreferredLanguageForGuests": false
+					}
+				}
+			],
+			"objectFields": [
+				{
+					"DBType": "Integer",
+					"businessType": "Integer",
+					"externalReferenceCode": "ATTEMPTS",
+					"indexed": true,
+					"indexedAsKeyword": false,
+					"label": {
+						"en_US": "Attempts"
+					},
+					"localized": false,
+					"name": "attempts",
+					"readOnly": "false",
+					"required": true,
+					"state": false,
+					"type": "Integer",
+					"unique": false
+				},
+				{
+					"DBType": "String",
+					"businessType": "Text",
+					"externalReferenceCode": "CODE",
+					"indexed": true,
+					"indexedAsKeyword": true,
+					"label": {
+						"en_US": "Code"
+					},
+					"localized": false,
+					"name": "code",
+					"readOnly": "false",
+					"required": true,
+					"state": false,
+					"type": "String",
+					"unique": false
+				},
+				{
+					"DBType": "String",
+					"businessType": "Text",
+					"externalReferenceCode": "EMAIL_ADDRESS",
+					"indexed": true,
+					"indexedAsKeyword": true,
+					"label": {
+						"en_US": "Email Address"
+					},
+					"localized": false,
+					"name": "emailAddress",
+					"readOnly": "false",
+					"required": true,
+					"state": false,
+					"type": "String",
+					"unique": false
+				},
+				{
+					"DBType": "Long",
+					"businessType": "LongInteger",
+					"externalReferenceCode": "LEARNER_USER_ID",
+					"indexed": true,
+					"indexedAsKeyword": false,
+					"label": {
+						"en_US": "Learner User ID"
+					},
+					"localized": false,
+					"name": "learnerUserId",
+					"readOnly": "false",
+					"required": true,
+					"state": false,
+					"type": "Long",
+					"unique": false
+				}
+			],
+			"objectFolderExternalReferenceCode": "P2S3_LEARNING_MANAGEMENT_SYSTEM",
+			"pluralLabel": {
+				"en_US": "P2S3 Linked Email Codes"
+			},
+			"portlet": true,
+			"scope": "company",
+			"status": {
+				"code": 0,
+				"label": "approved",
+				"label_i18n": "Approved"
+			}
 		},
 		{
 			"active": true,

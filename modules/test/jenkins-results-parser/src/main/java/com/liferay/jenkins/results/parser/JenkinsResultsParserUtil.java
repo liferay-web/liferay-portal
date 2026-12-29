@@ -148,7 +148,9 @@ public class JenkinsResultsParserUtil {
 			return;
 		}
 
-		_redactTokens.addAll(_getRedactTokenVariants(token));
+		synchronized (_redactTokens) {
+			_redactTokens.addAll(_getRedactTokenVariants(token));
+		}
 	}
 
 	public static void append(File file, String content) throws IOException {
@@ -1494,13 +1496,8 @@ public class JenkinsResultsParserUtil {
 		if (repositoryName.startsWith("com-liferay-")) {
 			StringBuilder sb = new StringBuilder();
 
-			sb.append("https://raw.githubusercontent.com/liferay");
-			sb.append("/liferay-portal");
-
-			if (!branchName.equals("master")) {
-				sb.append("-ee");
-			}
-
+			sb.append("https://raw.githubusercontent.com/liferay/");
+			sb.append(getPortalRepositoryName(branchName));
 			sb.append("/");
 			sb.append(branchName);
 			sb.append("/ci.properties");
@@ -1637,41 +1634,7 @@ public class JenkinsResultsParserUtil {
 	}
 
 	public static long getCurrentTimeMillis() {
-		if (!isCINode() || isJenkinsMaster()) {
-			return System.currentTimeMillis();
-		}
-
-		if (_currentTimeMillisDelta == null) {
-			Long remoteCurrentTimeSeconds = null;
-
-			int retry = 0;
-
-			while ((remoteCurrentTimeSeconds == null) && (retry < 3)) {
-				retry++;
-
-				remoteCurrentTimeSeconds = getRemoteCurrentTimeSeconds(
-					getJenkinsMasterName(getHostName(null)));
-
-				if ((remoteCurrentTimeSeconds != null) || (retry >= 3)) {
-					continue;
-				}
-
-				sleep(1000);
-			}
-
-			if (remoteCurrentTimeSeconds != null) {
-				long remoteCurrentTimeMillis = remoteCurrentTimeSeconds * 1000;
-
-				_currentTimeMillisDelta =
-					System.currentTimeMillis() - remoteCurrentTimeMillis;
-			}
-		}
-
-		if (_currentTimeMillisDelta == null) {
-			return System.currentTimeMillis();
-		}
-
-		return System.currentTimeMillis() - _currentTimeMillisDelta;
+		return System.currentTimeMillis();
 	}
 
 	public static String[] getDateStrings(
@@ -1728,17 +1691,17 @@ public class JenkinsResultsParserUtil {
 		return directoriesContainingFiles;
 	}
 
-	public static String getDistinctTimeStamp() {
+	public static String getDistinctTimestamp() {
 		while (true) {
-			String timeStamp = String.valueOf(getCurrentTimeMillis());
+			String timestamp = String.valueOf(getCurrentTimeMillis());
 
-			synchronized (_timeStamps) {
-				if (!_timeStamps.add(timeStamp)) {
+			synchronized (_timestamps) {
+				if (!_timestamps.add(timestamp)) {
 					continue;
 				}
 			}
 
-			return timeStamp;
+			return timestamp;
 		}
 	}
 
@@ -3069,6 +3032,26 @@ public class JenkinsResultsParserUtil {
 		return portalBundleS3ObjectPath;
 	}
 
+	public static String getPortalRepositoryName(String upstreamBranchName) {
+		try {
+			String portalRepositoryName = getBuildProperty(
+				"portal.repository", upstreamBranchName);
+
+			if (!isNullOrEmpty(portalRepositoryName)) {
+				return portalRepositoryName;
+			}
+		}
+		catch (IOException ioException) {
+			System.out.println(ioException.getMessage());
+		}
+
+		if (Objects.equals(upstreamBranchName, "master")) {
+			return "liferay-portal";
+		}
+
+		return "liferay-portal-ee";
+	}
+
 	public static Properties getProperties(File... propertiesFiles) {
 		Properties properties = new Properties();
 
@@ -4261,6 +4244,17 @@ public class JenkinsResultsParserUtil {
 		return SystemUtils.IS_OS_MAC_OSX;
 	}
 
+	public static boolean isPortalPrivateEnabled(String upstreamBranchName) {
+		try {
+			return !Objects.equals(
+				getBuildProperty("portal.private.enabled", upstreamBranchName),
+				"false");
+		}
+		catch (IOException ioException) {
+			return true;
+		}
+	}
+
 	public static boolean isPoshiFile(File file) {
 		Matcher poshiFileNamePatternMatcher = _poshiFileNamePattern.matcher(
 			file.getName());
@@ -4911,11 +4905,11 @@ public class JenkinsResultsParserUtil {
 			return new String(Files.readAllBytes(Paths.get(file.toURI())));
 		}
 
-		String timeStamp = getDistinctTimeStamp();
+		String timestamp = getDistinctTimestamp();
 
-		File tempFile = new File(Environment.get("WORKSPACE"), timeStamp);
+		File tempFile = new File(Environment.get("WORKSPACE"), timestamp);
 		File tempGzipFile = new File(
-			Environment.get("WORKSPACE"), timeStamp + ".gz");
+			Environment.get("WORKSPACE"), timestamp + ".gz");
 
 		try {
 			copy(file, tempGzipFile);
@@ -7100,10 +7094,50 @@ public class JenkinsResultsParserUtil {
 		return "github.message.redact.token[" + index + "]";
 	}
 
+	private static Set<String> _getRedactTokenLines(String token) {
+		Set<String> redactTokenLines = new HashSet<>();
+
+		boolean insidePrivateKey = false;
+
+		Matcher matcher = _pemMarkerPattern.matcher(token);
+
+		String multilineToken = matcher.replaceAll("\n$0\n");
+
+		for (String line : multilineToken.split("\n")) {
+			line = line.trim();
+
+			matcher = _pemMarkerPattern.matcher(line);
+
+			if (matcher.matches()) {
+				insidePrivateKey = line.matches(
+					"-----BEGIN .*PRIVATE KEY-----");
+
+				continue;
+			}
+
+			if (line.isEmpty() ||
+				(!insidePrivateKey &&
+				 (line.length() < _REDACT_LINE_LENGTH_MIN))) {
+
+				continue;
+			}
+
+			redactTokenLines.add(line);
+		}
+
+		return redactTokenLines;
+	}
+
 	private static Set<String> _getRedactTokenVariants(String token) {
 		Set<String> redactTokenVariants = new HashSet<>();
 
 		redactTokenVariants.add(token);
+
+		String multilineToken = token.replaceAll(
+			"(\\\\+r)?\\\\+n|\\r\\n?", "\n");
+
+		redactTokenVariants.add(multilineToken);
+		redactTokenVariants.addAll(_getRedactTokenLines(multilineToken));
 
 		String quotedToken = JSONObject.quote(token);
 
@@ -7315,6 +7349,8 @@ public class JenkinsResultsParserUtil {
 
 	private static final int _MILLIS_TIMEOUT_DEFAULT = 1000 * 60 * 5;
 
+	private static final int _REDACT_LINE_LENGTH_MIN = 16;
+
 	private static final int _RETRIES_SIZE_MAX_DEFAULT = 3;
 
 	private static final int _SECONDS_RETRY_PERIOD_DEFAULT = 5;
@@ -7352,7 +7388,6 @@ public class JenkinsResultsParserUtil {
 	private static Boolean _ciNode;
 	private static final Pattern _curlyBraceExpansionPattern = Pattern.compile(
 		"\\{.*?\\}");
-	private static Long _currentTimeMillisDelta;
 	private static final Pattern _dockerFilePattern = Pattern.compile(
 		".*FROM (?<dockerImageName>[^\\s]+)( AS builder)?\\n[\\s\\S]*");
 	private static final Pattern _dockerImageNamePattern = Pattern.compile(
@@ -7394,6 +7429,8 @@ public class JenkinsResultsParserUtil {
 			")?((files|releases).liferay.com)");
 	private static final Pattern _nestedPropertyPattern = Pattern.compile(
 		"\\$\\{([^\\}]+)\\}");
+	private static final Pattern _pemMarkerPattern = Pattern.compile(
+		"-----(BEGIN|END) [^-\\n]+-----");
 	private static final PercentEscaper _percentEscaper = new PercentEscaper(
 		"", false);
 	private static final Pattern _portalBundleDataS3ObjectPattern =
@@ -7404,7 +7441,21 @@ public class JenkinsResultsParserUtil {
 						"\\k<portalGitCommitShort>)/data\\.json\\.gz");
 	private static final Pattern _poshiFileNamePattern = Pattern.compile(
 		".*\\.(function|macro|path|prose|testcase)");
-	private static final Set<String> _redactTokens = new HashSet<>();
+
+	private static final Set<String> _redactTokens = new TreeSet<>(
+		new Comparator<String>() {
+
+			@Override
+			public int compare(String string1, String string2) {
+				if (string1.length() != string2.length()) {
+					return Integer.compare(string2.length(), string1.length());
+				}
+
+				return string1.compareTo(string2);
+			}
+
+		});
+
 	private static final Pattern _remoteURLAuthorityPattern1 = Pattern.compile(
 		"https://(test-[0-9]+-[0])-aws.liferay.com/");
 	private static final Pattern _remoteURLAuthorityPattern2 = Pattern.compile(
@@ -7427,7 +7478,7 @@ public class JenkinsResultsParserUtil {
 
 	private static final Pattern _test1MasterNamePattern = Pattern.compile(
 		"test-1-(\\d+)");
-	private static final Set<String> _timeStamps = new HashSet<>();
+	private static final Set<String> _timestamps = new HashSet<>();
 	private static Set<String> _topLevelJobNames;
 	private static final File _userHomeDir = new File(
 		System.getProperty("user.home"));

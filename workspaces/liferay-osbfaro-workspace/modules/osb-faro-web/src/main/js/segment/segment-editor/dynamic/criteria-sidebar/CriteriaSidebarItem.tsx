@@ -22,6 +22,7 @@ const TYPE_ICON_MAP = {
 	[PropertyTypes.Boolean]: 'check',
 	[PropertyTypes.Campaign]: 'check',
 	[PropertyTypes.AccountDate]: 'date',
+	[PropertyTypes.AccountBoolean]: 'check',
 	[PropertyTypes.AccountSelectText]: 'text',
 	[PropertyTypes.AccountNumber]: 'integer',
 	[PropertyTypes.AccountText]: 'text',
@@ -29,6 +30,7 @@ const TYPE_ICON_MAP = {
 	[PropertyTypes.DateTime]: 'date',
 	[PropertyTypes.Duration]: 'time',
 	[PropertyTypes.Event]: 'click',
+	[PropertyTypes.IndividualActivity]: 'click',
 	[PropertyTypes.Number]: 'integer',
 	[PropertyTypes.OrganizationBoolean]: 'check',
 	[PropertyTypes.OrganizationDate]: 'date',
@@ -85,7 +87,10 @@ export const beginDrag = ({
 	else if (type === PropertyTypes.Campaign) {
 		valid = !!property.id;
 	}
-	else if (type === PropertyTypes.Event) {
+	else if (
+		type === PropertyTypes.Event ||
+		type === PropertyTypes.IndividualActivity
+	) {
 		touched = {occurenceCount: false};
 		valid = {occurenceCount: true};
 	}

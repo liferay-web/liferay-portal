@@ -1,0 +1,45 @@
+{
+	"configuration": {
+		"className": "com.liferay.notification.rest.dto.v1_0.NotificationTemplate",
+		"parameters": {
+			"containsHeaders": "true",
+			"createStrategy": "UPSERT",
+			"onErrorFail": "false",
+			"updateStrategy": "UPDATE"
+		},
+		"taskItemDelegateName": "DEFAULT"
+	},
+	"items": [
+		{
+			"body": {
+				"en_US": "<p>Hello,</p><p>Someone asked to link this email address to a Liferay Learn account, so that the Liferay certifications earned with it appear on their dashboard.</p><p>If it was you, enter this code on your dashboard. It expires in 15 minutes.</p><p style=\"font-size: 28px; letter-spacing: 4px;\"><strong>[%P2S3LINKEDEMAILCODE_CODE%]</strong></p><p>If it was not you, ignore this message. Nothing will be linked.</p>"
+			},
+			"description": "",
+			"editorType": "richText",
+			"externalReferenceCode": "P2S3_LINKED_EMAIL_CODE",
+			"name": "P2S3 Linked Email Code",
+			"recipientType": "email",
+			"recipients": [
+				{
+					"bcc": "",
+					"bccType": "email",
+					"cc": "",
+					"ccType": "email",
+					"from": "learn@liferay.com",
+					"fromName": {
+						"en_US": "Liferay Learn"
+					},
+					"singleRecipient": true,
+					"to": {
+						"en_US": "[%P2S3LINKEDEMAILCODE_EMAILADDRESS%]"
+					},
+					"toType": "email"
+				}
+			],
+			"subject": {
+				"en_US": "[%P2S3LINKEDEMAILCODE_CODE%] is your Liferay Learn verification code"
+			},
+			"type": "email"
+		}
+	]
+}

@@ -16,6 +16,7 @@ import EventInput from '../inputs/EventInput';
 import Form from 'shared/components/form';
 import GeolocationInput from '../inputs/GeolocationInput';
 import getCN from 'classnames';
+import IndividualActivityInput from '../inputs/IndividualActivityInput';
 import IndividualSelectInput from '../inputs/IndividualSelectInput';
 import InterestBooleanInput from '../inputs/InterestBooleanInput';
 import NumberInput from '../inputs/NumberInput';
@@ -472,6 +473,7 @@ class CriteriaRow extends React.Component<
 			[PropertyTypes.Campaign]: CampaignInput,
 			[PropertyTypes.Vocabulary]: VocabularyInput,
 			[PropertyTypes.AccountDate]: AccountInput,
+			[PropertyTypes.AccountBoolean]: CustomBooleanInput,
 			[PropertyTypes.AccountSelectText]: AccountSelectInput,
 			[PropertyTypes.AccountNumber]: AccountInput,
 			[PropertyTypes.AccountText]: AccountInput,
@@ -479,6 +481,7 @@ class CriteriaRow extends React.Component<
 			[PropertyTypes.DateTime]: DateTimeInput,
 			[PropertyTypes.Duration]: DurationInput,
 			[PropertyTypes.Event]: EventInput,
+			[PropertyTypes.IndividualActivity]: IndividualActivityInput,
 			[PropertyTypes.Interest]: InterestBooleanInput,
 			[PropertyTypes.SearchTerm]: SearchTermBooleanInput,
 			[PropertyTypes.Number]: NumberInput,

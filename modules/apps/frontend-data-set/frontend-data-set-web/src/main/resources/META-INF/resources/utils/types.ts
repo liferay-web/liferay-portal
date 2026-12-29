@@ -119,6 +119,7 @@ export interface IBulkActionCallbackContext {
 	activeFilters?: Array<IBaseFilterState>;
 	activeSearch?: ISearch;
 	allItemsSelectedActive?: boolean;
+	excludedKeyValues?: Array<any>;
 	selectedItems?: Array<any>;
 }
 
@@ -366,6 +367,7 @@ export interface IFrontendDataSetProps {
 		listSection?: Array<IInternalRenderer>;
 		tableCell?: Array<TRenderer>;
 	};
+	defaultInfoPanelOpen?: boolean;
 	defaultSelectedItems?: any[];
 	emptyState?: IEmptyStateConfiguration;
 	enableInlineAddModeSetting?: {
@@ -375,6 +377,7 @@ export interface IFrontendDataSetProps {
 	filters?: Array<any>;
 	formId?: string;
 	formName?: string;
+	getItemActionsHelpText?: (itemData: any) => React.ReactNode;
 	groupedFilters?: Array<any>;
 	header?: IHeader;
 	hideManagementBarInEmptyState?: boolean;
@@ -408,6 +411,7 @@ export interface IFrontendDataSetProps {
 	saveDataSetUserConfigurationURL?: string;
 	searchAsYouType?: boolean;
 	searchSuggestionsEnabled?: boolean;
+	selectAllExclusionsEnabled?: boolean;
 	selectedItems?: any[];
 	selectedItemsKey?: string | undefined;
 	selectionType?: 'single' | 'multiple';
@@ -446,8 +450,11 @@ export interface IManagementBarProps {
 	onBulkActionsClear: () => void;
 	onSelectAll: (value: boolean) => void;
 	pageSelectedItemsValue?: Array<any>;
+	selectAllExclusionItemsValue: Array<any>;
+	selectAllInOneStep?: boolean;
 	selectItems: (value: any) => void;
 	selectedItems?: Array<any>;
+	selectedItemsCount: number;
 	selectedItemsKey: string;
 	selectedItemsValue: Array<any>;
 	selectionType?: 'multiple' | 'single';

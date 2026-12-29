@@ -42,6 +42,15 @@ const ITEMS: Array<UnifiedSidebarItem> = [
 	},
 ];
 
+const PERSONAL_MENU = {
+	color: 3,
+	isImpersonated: false,
+	itemsURL: '/items-url',
+	notificationsCount: 0,
+	showColorSchemeButton: false,
+	userName: 'Test Test',
+};
+
 const renderComponent = (
 	props: Partial<React.ComponentProps<typeof ProductMenuSidebar>> = {}
 ) =>
@@ -123,6 +132,14 @@ describe('ProductMenuSidebar', () => {
 			'href',
 			'webContentHref'
 		);
+	});
+
+	it('renders the personal menu', () => {
+		renderComponent({personalMenu: PERSONAL_MENU});
+
+		expect(
+			screen.getByRole('button', {name: /x-user-profile/})
+		).toBeInTheDocument();
 	});
 
 	it('closes from the backdrop on a narrow screen', async () => {
@@ -210,7 +227,16 @@ describe('ProductMenuSidebar', () => {
 		);
 
 		act(() => {
-			jest.advanceTimersByTime(300);
+			jest.advanceTimersByTime(320);
+		});
+
+		expect(document.body).toHaveClass(
+			'c-slideout-transition',
+			'c-slideout-transition-out'
+		);
+
+		act(() => {
+			jest.advanceTimersByTime(180);
 		});
 
 		expect(document.body).not.toHaveClass('c-slideout-transition');
